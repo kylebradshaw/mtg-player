@@ -29,9 +29,9 @@
     </head>
     <body>
         <h1>mtgPlayer demo</h1>
-        <p>The page works like the session view of the consumer app. The page component loads the case view once. Each mode button is a new video event: the player component sets up the player on the same element with the production config, and only the URL changes. With the case view switched on, the player component also gives the player the case view it already has, and mtgPlayer finds the gaps in it.</p>
+        <p>The page component loads the gaps from the API. Each mode button is a new video event: the video event mode determins the playlist url. How the player handles gaps is also variable to experiment with UX.</p>
         <fieldset>
-            <legend>Case view (page component)</legend>
+            <legend>Video Harness</legend>
             <label>Seed <input type="number" id="seed" min="1" step="1" value="42" /></label>
             <span id="case-view">-</span>
         </fieldset>
