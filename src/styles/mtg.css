@@ -1,0 +1,45 @@
+.mtg-player {
+    position: relative;
+}
+
+.mtg-player .vjs-control-bar {
+    background-color: rgba(14, 53, 90, 0.7);
+}
+
+.mtg-player .mtg-seek-button {
+    width: 3em;
+    cursor: pointer;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 28px 28px;
+}
+
+.mtg-skin-mtg--live .vjs-tech {
+    pointer-events: none;
+}
+
+.mtg-player .mtg-logo {
+    position: absolute;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.mtg-player .mtg-gap-markers {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.mtg-player .mtg-gap-marker {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    min-width: 3px;
+    background: repeating-linear-gradient(135deg, #00e5ff 0 3px, rgba(0, 229, 255, 0.35) 3px 6px);
+}
+
+.mtg-player .mtg-gap-marker-point {
+    min-width: 4px;
+    margin-left: -2px;
+    background: #00e5ff;
+}

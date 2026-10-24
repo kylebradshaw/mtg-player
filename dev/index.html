@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>mtgPlayer dev page</title>
+        <link rel="stylesheet" href="/node_modules/video.js/dist/video-js.css" />
+        <script src="/node_modules/video.js/dist/video.min.js"></script>
+        <script src="/dist/mtg-player.min.js"></script>
+        <style>
+            body { font-family: sans-serif; max-width: 760px; margin: 24px auto; padding: 0 16px; }
+            fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+            button[aria-pressed='true'] { font-weight: bold; }
+            #status { font-size: 14px; }
+            pre { background: #f2f2f2; height: 240px; overflow: auto; padding: 8px; font-size: 12px; }
+        </style>
+    </head>
+    <body>
+        <fieldset>
+            <legend>Stream</legend>
+            <button type="button" data-mode="LIVE" aria-pressed="false">Live</button>
+            <button type="button" data-mode="HISTORY" aria-pressed="false">DVR</button>
+            <button type="button" data-mode="ARCHIVE" aria-pressed="false">Archive</button>
+        </fieldset>
+        <fieldset>
+            <legend>Archive gaps</legend>
+            <label>
+                Encoding
+                <select id="encoding">
+                    <option value="" selected>No gaps</option>
+                    <option value="E1">E1 padded, not marked</option>
+                    <option value="E2">E2 padded, marked EXT-X-GAP</option>
+                    <option value="E3">E3 marked EXT-X-GAP, files missing</option>
+                    <option value="E4">E4 cut out, compressed</option>
+                </select>
+            </label>
+            <button type="button" id="next-gap" disabled>Next gap &minus;5 s</button>
+            <button type="button" id="skip-gap" disabled>Skip this gap</button>
+            <button type="button" id="new-gaps">New gaps</button>
+        </fieldset>
+        <p id="status" aria-live="polite">Pick a stream.</p>
+        <div id="mtg-player"><b class="player-unavailable">Video Unavailable</b></div>
+        <pre id="log"></pre>
+        <script type="module" src="./dev.ts"></script>
+    </body>
+</html>

@@ -1,0 +1,11 @@
+.claude/
+node_modules
+dist
+coverage
+.cache
+test/media
+*.tgz
+.DS_Store
+.vscode/
+test/browser/__screenshots__
+.claude/refs/

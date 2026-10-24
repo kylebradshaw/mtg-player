@@ -1,0 +1,40 @@
+{
+    "name": "@mtg/player",
+    "version": "0.1.0",
+    "description": "Self-hosted HLS video player built on Video.js 8",
+    "license": "UNLICENSED",
+    "type": "module",
+    "main": "dist/mtg-player.min.js",
+    "types": "dist/types/global.d.ts",
+    "files": [
+        "dist"
+    ],
+    "scripts": {
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint .",
+        "test": "vitest run --project src",
+        "test:coverage": "vitest run --project src --coverage",
+        "test:bundle": "vitest run --project bundle",
+        "test:browser": "vitest run --config vitest.browser.config.ts",
+        "build": "vite build && tsc -p tsconfig.types.json",
+        "docs:errors": "node scripts/gen-error-docs.ts",
+        "streams": "sh scripts/make-test-streams.sh",
+        "dev": "vite --open /dev/index.html"
+    },
+    "peerDependencies": {
+        "video.js": "^8.24.1"
+    },
+    "devDependencies": {
+        "@types/node": "^22.7.4",
+        "@vitest/browser-playwright": "^4.1.8",
+        "@vitest/coverage-v8": "^4.1.8",
+        "eslint": "^9.39.4",
+        "jsdom": "^29.1.1",
+        "playwright": "^1.60.0",
+        "typescript": "^5.8.2",
+        "typescript-eslint": "^8.47.0",
+        "video.js": "^8.24.1",
+        "vite": "^7.3.6",
+        "vitest": "^4.1.8"
+    }
+}
