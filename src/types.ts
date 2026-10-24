@@ -17,11 +17,33 @@ export interface Gap {
     readonly endUtc: string;
 }
 
+export interface VideoStatus {
+    readonly on: string;
+    readonly off: string;
+}
+
+export interface VideoDetail {
+    readonly hourRange: string;
+    readonly videoLocation: string;
+}
+
+export interface ArchiveVideo {
+    readonly date: string;
+    readonly videoDetails: readonly VideoDetail[];
+}
+
+export interface SessionVideo {
+    readonly timeZoneDifferenceInMinutes: number;
+    readonly videoStatuses: readonly VideoStatus[];
+    readonly archiveVideos: readonly ArchiveVideo[];
+}
+
 export interface PlaylistItem {
     readonly sources: readonly PlaylistSource[];
     readonly gaps?: readonly Gap[];
     readonly timeline?: GapTimeline;
     readonly blockStartUtc?: string;
+    readonly sessionVideo?: SessionVideo;
 }
 
 export type LogoPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';

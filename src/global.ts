@@ -5,6 +5,7 @@ import type { Player } from './types.ts';
 
 export type {
     MtgErrorCode,
+    ArchiveVideo,
     ErrorEvent,
     EventName,
     Gap,
@@ -14,9 +15,12 @@ export type {
     PlayerEventMap,
     PlayerHandler,
     PlaylistItemInfo,
+    SessionVideo,
     SetupConfig,
     State,
     TimeEvent,
+    VideoDetail,
+    VideoStatus,
 } from './types.ts';
 
 declare global {

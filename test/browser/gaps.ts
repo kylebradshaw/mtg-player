@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SESSION_VIDEO_PATH, sessionVideoResponse } from '../support/session-video.ts';
-import { GAP_PATH, type GapUrls, gapPlaylist, isEncoding, parseSpans } from '../support/gap-playlist.ts';
+import { GAP_PATH, type GapUrls, gapPlaylist, isEncoding, spansOf } from '../support/gap-playlist.ts';
 import { type DevServer, FAULT_PATH } from './faults.ts';
 
-const ROUTE = /^\/([^/]+)\/([\d.,-]*)\/index\.m3u8$/;
+const ROUTE = /^\/([^/]+)\/([\d.,-]*|seed-\d+)\/index\.m3u8$/;
 const SEED = /^\/(\d+)$/;
 
 export const GAP_URLS: GapUrls = {
@@ -24,7 +24,7 @@ export const gaps = (root = 'test/media'): { name: string; configureServer: (ser
                 return;
             }
             response.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
-            response.end(gapPlaylist(readFileSync(join(root, 'archive', 'index.m3u8'), 'utf8'), encoding, parseSpans(spans), GAP_URLS));
+            response.end(gapPlaylist(readFileSync(join(root, 'archive', 'index.m3u8'), 'utf8'), encoding, spansOf(spans), GAP_URLS));
         });
         server.middlewares.use(SESSION_VIDEO_PATH, (request, response) => {
             const seed = SEED.exec(request.url ?? '')?.[1];

@@ -1,86 +1,46 @@
-import { DEMO_GAPS, type Encoding, gapSchedule, type Schedule, type Span, timelineGaps } from './gap-playlist.ts';
+import { type BlockWindow, blockWindow, gapList, MIN_DATETIME } from '../../src/session.ts';
+import type { ArchiveVideo as PlayerArchiveVideo, SessionVideo, VideoDetail as PlayerVideoDetail, VideoStatus as PlayerVideoStatus } from '../../src/types.ts';
+import { DEMO_GAPS, type Encoding, gapSchedule, type Schedule, type Span } from './gap-playlist.ts';
 import type { GapItem } from './scenarios.ts';
 
-export const MIN_DATETIME = '0001-01-01T00:00:00Z';
+export { type BlockWindow, blockWindow, MIN_DATETIME, statusGaps } from '../../src/session.ts';
 
 export const SESSION_VIDEO_PATH = '/mock-api/session-video';
 
-export interface VideoStatus {
+export interface VideoStatus extends PlayerVideoStatus {
     readonly id: string;
     readonly sessionId: string;
-    readonly on: string;
-    readonly off: string;
     readonly session: null;
 }
 
-export interface VideoDetail {
+export interface VideoDetail extends PlayerVideoDetail {
     readonly id: string;
     readonly archiveVideoId: string;
-    readonly hourRange: string;
-    readonly videoLocation: string;
 }
 
-export interface ArchiveVideo {
+export interface ArchiveVideo extends PlayerArchiveVideo {
     readonly id: string;
     readonly sessionId: string;
-    readonly date: string;
     readonly videoDetails: readonly VideoDetail[];
 }
 
-export interface SessionVideoResponse {
+export interface SessionVideoResponse extends SessionVideo {
     readonly id: string;
-    readonly timeZoneDifferenceInMinutes: number;
     readonly videoStatuses: readonly VideoStatus[];
     readonly archiveVideos: readonly ArchiveVideo[];
-}
-
-export interface BlockWindow {
-    readonly start: number;
-    readonly end: number;
 }
 
 const SESSION_ID = '00000000-0000-0000-0001-000000000000';
 const ARCHIVE_ID = '00000000-0000-0000-0002-000000000000';
 const BLOCK = { date: '2026-10-21', hourRange: '20:00 - 20:30', timeZoneDifferenceInMinutes: 0 } as const;
 const CONNECTED_BEFORE_S = 3 * 3600;
-const MINUTE_MS = 60000;
-const SECOND_MS = 1000;
 
 const guid = (index: number): string => `00000000-0000-0000-0000-${String(index).padStart(12, '0')}`;
-
-const minutesOf = (clock: string): number => {
-    const [hours = 0, minutes = 0] = clock.split(':').map(Number);
-    return hours * 60 + minutes;
-};
-
-export const blockWindow = (date: string, hourRange: string, timeZoneDifferenceInMinutes: number): BlockWindow => {
-    const [from = '00:00', to = '00:00'] = hourRange.split(' - ');
-    const midnight = Date.parse(`${date}T00:00:00Z`) - timeZoneDifferenceInMinutes * MINUTE_MS;
-    return { start: midnight + minutesOf(from) * MINUTE_MS, end: midnight + minutesOf(to) * MINUTE_MS };
-};
 
 export const archiveWindow = (sessionVideo: SessionVideoResponse): BlockWindow | undefined => {
     const archive = sessionVideo.archiveVideos[0];
     const detail = archive?.videoDetails[0];
     return archive === undefined || detail === undefined ? undefined : blockWindow(archive.date, detail.hourRange, sessionVideo.timeZoneDifferenceInMinutes);
-};
-
-export const statusGaps = (statuses: readonly VideoStatus[], block: BlockWindow): Span[] => {
-    const connected = statuses
-        .map(({ on, off }) => ({ start: Date.parse(on), end: off === MIN_DATETIME ? Infinity : Date.parse(off) }))
-        .sort((left, right) => left.start - right.start);
-    const gaps: Span[] = [];
-    let cursor = block.start;
-    for (const { start, end } of connected) {
-        if (start > cursor && cursor < block.end) {
-            gaps.push({ start: cursor, end: Math.min(start, block.end) });
-        }
-        cursor = Math.max(cursor, end);
-    }
-    if (cursor < block.end) {
-        gaps.push({ start: cursor, end: block.end });
-    }
-    return gaps.map(({ start, end }) => ({ start: (start - block.start) / 1000, end: (end - block.start) / 1000 }));
 };
 
 export const sessionVideoResponse = (seed: number, schedule: Schedule = DEMO_GAPS): SessionVideoResponse => {
@@ -108,11 +68,6 @@ export const sessionVideoResponse = (seed: number, schedule: Schedule = DEMO_GAP
 };
 
 export const sessionGaps = (encoding: Encoding, spans: readonly Span[], blockStart: number): GapItem => {
-    const positions = timelineGaps(encoding, spans);
-    const utc = (seconds: number): string => new Date(blockStart + seconds * SECOND_MS).toISOString();
-    return {
-        timeline: encoding === 'E4' ? 'compressed' : 'padded',
-        blockStartUtc: utc(0),
-        gaps: spans.map((span, index) => ({ position: positions[index]?.start ?? span.start, startUtc: utc(span.start), endUtc: utc(span.end) })),
-    };
+    const timeline = encoding === 'E4' ? 'compressed' : 'padded';
+    return { timeline, blockStartUtc: new Date(blockStart).toISOString(), gaps: gapList(timeline, spans, blockStart) };
 };

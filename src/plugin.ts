@@ -9,6 +9,7 @@ import { field, isManifestRequest, toResponseError, toSourceError, withResponse 
 import { errorPayload } from './errors/payload.ts';
 import { activeEnd, type Clock, fromDeviceTime, gapAt, gapLabel, gapMarks, type GapSpan, toClock, toDeviceTime } from './gaps.ts';
 import { createLogo } from './logo.ts';
+import { sessionItem } from './session.ts';
 import { controlBarClassNames, hostClassNames } from './naming.ts';
 import { nextState, stateEvent, type Signal } from './state.ts';
 import * as timeline from './timeline.ts';
@@ -65,7 +66,7 @@ export class MtgPlugin extends Plugin {
         this.config = options.config;
         this.emit = options.emit;
         this.skin = skinName(options.config);
-        this.clock = toClock(options.config.playlist?.[0]);
+        this.clock = toClock(sessionItem(options.config.playlist?.[0]));
         this.applyClasses();
         this.controlBar()?.el().classList.add(...controlBarClassNames());
         this.markers = this.createMarkers();

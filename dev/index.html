@@ -45,6 +45,14 @@
                     <option value="compressed">Compressed: each gap is cut out</option>
                 </select>
             </label>
+            <label>
+                Gap source
+                <select id="gap-source">
+                    <option value="page" selected>The gap list of the page</option>
+                    <option value="api">The session video API</option>
+                </select>
+            </label>
+            <label>Seed <input type="number" id="seed" min="1" step="1" value="42" /></label>
             <label><input type="checkbox" id="skip-gaps" /> skipGaps</label>
             <label>
                 Device time (UTC)

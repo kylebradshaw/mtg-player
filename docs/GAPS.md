@@ -41,6 +41,25 @@ mtgPlayer('mtg-player').setup({
 
 The player drops a gap with an end that is not after its start, a date it cannot read, or a position that is negative or not a number. It sorts the rest by position. It does not merge gaps that overlap: the source sends separate gaps.
 
+## The gap list from the session video API
+
+The page component already calls the session video API. It can give the response to the player as it is, and the player makes the gap list and the block start from it:
+
+```ts
+const sessionVideo = await (await fetch(`/api/session-video/${sessionId}`)).json();
+mtgPlayer('mtg-player').setup({
+    playlist: [{ sources: [{ file: archiveUrl(videoLocation), type: 'hls' }], timeline: 'compressed', sessionVideo }],
+});
+```
+
+| Response field | What the player does with it |
+| --- | --- |
+| `archiveVideos[].videoDetails[]` | Finds the playing block: the entry whose `videoLocation` (without the extension) is in the source URL. With only one entry, that entry. Without a match, the player makes no gaps. |
+| `archiveVideos[].date`, `videoDetails[].hourRange`, `timeZoneDifferenceInMinutes` | The block in UTC. `hourRange` is local time, for example `20:00 - 24:00`, which ends at the next midnight. The block start becomes `blockStartUtc`. |
+| `videoStatuses[].on`, `.off` | The periods with video. An `off` of `0001-01-01T00:00:00Z` means that the video is still on. Every part of the block outside these periods is a gap. The player merges overlapping periods and ignores rows with times it cannot read. |
+
+The positions follow `timeline`: in a padded block a gap starts at its wall clock offset, in a compressed block every earlier gap moves it back by its length. A `gaps` list or a `blockStartUtc` in the item wins over the derived value. The app still gives the source URL: `videoLocation` only tells the app which archive file to queue. The pure functions are in `src/session.ts`.
+
 ## What the player does
 
 | Part | Behavior |
@@ -65,7 +84,7 @@ One rule converts between the clocks for both time bases. Each gap has a media l
 
 ## Not covered yet
 
-- LIVE and DVR. The gap list is for archive blocks.
+- LIVE and DVR. The gap list is for archive blocks, also when it comes from a session video response.
 - A hold mode for compressed joins: pause at the join and run a clock through the gap.
 - A metadata text track with one cue for each gap, for standard `cuechange` events.
 - Device time in the time tooltip of the progress bar.

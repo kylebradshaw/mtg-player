@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 
 const TYPES = join(import.meta.dirname, '..', '..', 'dist', 'types', 'global.d.ts');
 
-const CONSUMER = `import type { ErrorEvent, Gap, GapEvent, Player } from '@mtg/player';
+const CONSUMER = `import type { ErrorEvent, Gap, GapEvent, Player, SessionVideo } from '@mtg/player';
 
 const player: Player = mtgPlayer('mtg-player');
 player.setup({ playlist: [{ sources: [{ file: '/a.m3u8', type: 'hls' }] }], autostart: true, mute: true });
@@ -25,6 +25,12 @@ player.setup({ playlist: [{ sources: [{ file: '/a.m3u8', type: 'hls' }], gaps, t
 player.on('gap', (event: GapEvent) => [event.position, event.startUtc, event.endUtc, event.active]);
 export const device: number | undefined = player.seekDeviceTime('2026-10-20T08:50:00Z').getDeviceTime();
 export const listed: number = player.getGaps().length;
+const sessionVideo: SessionVideo = {
+    timeZoneDifferenceInMinutes: -300,
+    videoStatuses: [{ on: '2026-10-20T07:00:00Z', off: '0001-01-01T00:00:00Z' }],
+    archiveVideos: [{ date: '2026-10-20', videoDetails: [{ hourRange: '04:00 - 08:00', videoLocation: 'block_04_00_08_00.mp4' }] }],
+};
+player.setup({ playlist: [{ sources: [{ file: '/block_04_00_08_00.mp4/playlist.m3u8', type: 'hls' }], timeline: 'padded', sessionVideo }] });
 `;
 
 it('the published types let a strict project use the mtgPlayer global and its events', () => {

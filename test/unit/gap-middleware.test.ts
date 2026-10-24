@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { Handler } from '../browser/faults.ts';
 import { GAP_URLS, gaps } from '../browser/gaps.ts';
 import { SESSION_VIDEO_PATH, sessionVideoResponse } from '../support/session-video.ts';
-import { GAP_PATH, gapPlaylist } from '../support/gap-playlist.ts';
+import { GAP_PATH, gapPlaylist, gapSchedule, seedSpans } from '../support/gap-playlist.ts';
 
 const SOURCE = ['#EXTM3U', '#EXTINF:2.000000,', 'seg0000.mp2t', '#EXTINF:2.000000,', 'seg0001.mp2t', '#EXT-X-ENDLIST', ''].join('\n');
 
@@ -64,7 +64,11 @@ describe('gap middleware', () => {
         expect(serve('/E1/1.5-3.25/index.m3u8').body).toBe(gapPlaylist(SOURCE, 'E1', [{ start: 1.5, end: 3.25 }], GAP_URLS));
     });
 
-    it.each(['/E9/2-4/index.m3u8', '/E2/index.m3u8', '/E2/2-4/seg0000.mp2t'])('answers %s with 404', (url) => {
+    it('serves the recording of a session video seed, with the gaps of its video statuses', () => {
+        expect(serve(`/E4/${seedSpans(42)}/index.m3u8`).body).toBe(gapPlaylist(SOURCE, 'E4', gapSchedule(42), GAP_URLS));
+    });
+
+    it.each(['/E9/2-4/index.m3u8', '/E2/index.m3u8', '/E2/2-4/seg0000.mp2t', '/E1/seed-/index.m3u8', '/E1/seed-4x/index.m3u8'])('answers %s with 404', (url) => {
         const reply = serve(url);
         expect(reply.status).toBe(404);
         expect(reply.body).toBeUndefined();

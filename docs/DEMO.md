@@ -27,6 +27,7 @@ Video.js plays the HLS stream and draws its standard controls. Everything in thi
 | Seek buttons | -60, -10, +10, +60 in the control bar (not on Live) | `addButton(img, tooltip, callback, id, className)` |
 | DVR values | On DVR, `position` is 0 at the live edge and negative behind it, `duration` is the negative window length, `currentTime` is the offset in the window | `time` event, `seek(n < 0)` from the edge, `seek(n >= 0)` from the window start |
 | Gaps | Hatched spans (padded) or points (compressed) on the progress bar, the active gap row, the `mtg-flag-gap` host class, the `gap` events | `playlist[0].gaps`, `timeline`, `skipGaps`, `getGaps()` |
+| Gaps from the session video API | With the gap source set to the API, the page fetches the response (visible in the network pane) and gives it to the player, which makes the gap list from the `videoStatuses` | `playlist[0].sessionVideo` |
 | Device clock | The `getDeviceTime()` row, and the device time field | `blockStartUtc`, `getDeviceTime()`, `seekDeviceTime(utc)` |
 | Error codes | The last error row: the code, its name and the action the app should take | `error` event, codes in [errors/README.md](errors/README.md) |
 | Logo | The Logo checkbox puts an image in the top right corner | `logo` |
@@ -39,6 +40,7 @@ Video.js plays the HLS stream and draws its standard controls. Everything in thi
 | Archive, DVR, Live | Calls `setup()` for that stream. Archive and DVR use the `mtg` skin with the seek buttons. Live uses `mtg--live`. The active stream is shown in bold. |
 | Logo | Calls `setup()` again with or without a `logo` |
 | Gaps | No gaps, padded or compressed. Opens Archive at once. |
+| Gap source, Seed | The gap list of the page (the default), or the session video API. With the API, the page fetches `/mock-api/session-video/<seed>`, plays the recording of that seed and calls `setup()` with the response as `sessionVideo` and no gap list. A new seed gives other gaps. |
 | skipGaps | Calls `setup()` again with `skipGaps`. A padded gap then seeks to its end. A compressed join plays on in both cases. |
 | Device time, seekDeviceTime | Calls `seekDeviceTime()` with that UTC time on the block date. Enabled when the archive has a gap list. |
 | Error codes | Calls `setup()` with a source that fails: HTTP 403, 404 or 500 for the manifest, a host that does not answer, or no source at all |
@@ -54,6 +56,8 @@ The dev server serves every stream. The page knows them only by URL, like an app
 | Archive, no gaps | `/test/media/archive/index.m3u8` | 30 minutes, 320x240, 5 frames per second |
 | Archive, padded | `/gaps/E1/<spans>/index.m3u8` | The same, with a black slate over each gap. Duration 1800. |
 | Archive, compressed | `/gaps/E4/<spans>/index.m3u8` | The same, with each gap cut out. Duration 1350. |
+| Archive, gaps of a session | `/gaps/E1/seed-<n>/index.m3u8`, `/gaps/E4/seed-<n>/index.m3u8` | The same, padded or compressed, with the gaps of `/mock-api/session-video/<n>` |
+| Session video API | `/mock-api/session-video/<n>` | The simulated API response for seed n: `videoStatuses` newest first, one 20:00 to 20:30 archive block |
 | DVR | `/live/dvr.m3u8` | A simulated live stream with a sliding 5 minute window |
 | Live | `/live/live.m3u8` | The same live stream, with only the last 3 segments |
 | Faults | `/faults/<status>/index.m3u8` | Answers with that HTTP status |
@@ -78,6 +82,7 @@ The background is in [GAPS.md](GAPS.md).
 1. Padded gap: open the page. Press `seekDeviceTime` with 20:04:30. Playback goes to 270, inside the second gap. The video is the black slate, the active gap row shows 20:04:00 to 20:06:00 UTC, and the host classes include `mtg-flag-gap`.
 2. Compressed join: pick Compressed. The duration is 1350 and the markers are points. Press `seekDeviceTime` with 20:04:30. Device time 20:04:30 has no video, so playback goes to the join at 220, and the device time continues from 20:06:00.
 3. Skip a gap: pick Padded, check skipGaps, and press `seek(55)` on the first gap. At 60 the player seeks to 80 by itself.
+4. Gaps from the API: pick Padded and set the gap source to the session video API. The log shows `fetch /mock-api/session-video/42` and the number of `videoStatuses`, and the network pane shows the request and its response. The `getGaps()` list shows the gaps that the player made from the statuses, and each marker lines up with a black slate in the video. Change the seed for another recording.
 4. DVR values: press DVR. `position` is 0 and `duration` about -294. Press -60 in the control bar: `position` goes to about -60. Press +60: it goes back to 0 at the live edge.
 5. Live skin: press Live and check Logo. There is no play button and no progress bar, and the logo is in the top right corner.
 6. Error codes: press each error button. The last error row shows `20403`, `20404`, `20000`, `20001` and `10002`, each with its action.

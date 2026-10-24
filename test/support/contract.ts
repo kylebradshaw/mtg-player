@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { HOST_ID, mountHost, whenReady } from './dom.ts';
 import { DVR_WINDOW, FakeTech, startDvr, startVod } from './fake-tech.ts';
+import { gapSchedule } from './gap-playlist.ts';
 import { ViewDouble, diagnosticsOptions, type Factory, VideoMode } from './scenarios.ts';
+import { sessionGaps, sessionVideoResponse } from './session-video.ts';
 
 const STREAM = 'https://media.test/token/playlist.m3u8';
 
@@ -149,6 +151,20 @@ export const describeConsumerContract = (getFactory: () => Factory): void => {
             expect(view.player.getDeviceTime()).toBe(Date.parse('2026-10-20T08:19:53Z'));
             expect(seen).toEqual([true, false]);
             expect(view.player.getGaps()).toHaveLength(1);
+        });
+
+        it('ARCHIVE with a session video response: the player reads the gaps from the video statuses', async () => {
+            const view = new ViewDouble(factory, VideoMode.ARCHIVE, STREAM, { timeline: 'compressed', sessionVideo: sessionVideoResponse(42) });
+            const tech = await ready(view);
+            const spans = gapSchedule(42);
+            const expected = sessionGaps('E4', spans, Date.parse('2026-10-21T20:00:00Z')).gaps ?? [];
+            const removed = spans.reduce((sum, { start, end }) => sum + end - start, 0);
+            startVod(tech, 1800 - removed);
+            expect(view.player.getGaps()).toEqual(expected);
+            expect(document.querySelectorAll('.mtg-gap-marker-point')).toHaveLength(spans.length);
+            view.player.seekDeviceTime(expected[0]?.endUtc ?? '');
+            expect(view.player.getPosition()).toBe(expected[0]?.position);
+            expect(document.getElementById(HOST_ID)?.classList.contains('mtg-flag-gap')).toBe(true);
         });
 
         it('diagnostics: a new modal element replaces the old player', async () => {

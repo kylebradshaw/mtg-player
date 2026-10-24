@@ -29,6 +29,7 @@ const GAP = '#EXT-X-GAP';
 const SEGMENT_TAG = /^#(EXTINF|EXT-X-PROGRAM-DATE-TIME):/;
 const EXTINF = /^#EXTINF:([\d.]+)/;
 const MODULUS = 4294967296;
+const SEED_SPANS = /^seed-(\d+)$/;
 
 export const isEncoding = (value: string): value is Encoding => (ENCODINGS as readonly string[]).includes(value);
 
@@ -67,6 +68,13 @@ export const gapSchedule = (seed: number, schedule: Schedule = DEMO_GAPS): Span[
         }
         spans.push({ start, end });
     }
+};
+
+export const seedSpans = (seed: number): string => `seed-${String(seed)}`;
+
+export const spansOf = (text: string): Span[] => {
+    const seed = SEED_SPANS.exec(text)?.[1];
+    return seed === undefined ? parseSpans(text) : gapSchedule(Number(seed));
 };
 
 export const timelineGaps = (encoding: Encoding, spans: readonly Span[]): Span[] => {

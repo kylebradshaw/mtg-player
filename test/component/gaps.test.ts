@@ -3,6 +3,8 @@ import { MtgPlayer } from '../../src/player.ts';
 import type { Gap, GapTimeline, SetupConfig } from '../../src/types.ts';
 import { HLS_SETUP, mountHost } from '../support/dom.ts';
 import { setupWithTech, startVod, useFakeTech } from '../support/fake-tech.ts';
+import { gapSchedule } from '../support/gap-playlist.ts';
+import { sessionGaps, sessionVideoResponse } from '../support/session-video.ts';
 
 beforeAll(() => {
     useFakeTech();
@@ -164,5 +166,19 @@ describe('device time', () => {
         startVod(tech, 3540);
         player.seek(100).seekDeviceTime('later');
         expect(tech.media.current).toBe(100);
+    });
+});
+
+describe('a session video response', () => {
+    it('sets up the gaps and the device clock of the playing block from the video statuses', async () => {
+        const spans = gapSchedule(42);
+        const playlist = [{ ...HLS_SETUP.playlist[0], timeline: 'padded' as const, sessionVideo: sessionVideoResponse(42) }];
+        const tech = await setupWithTech(player, { ...HLS_SETUP, playlist });
+        startVod(tech, 1800);
+        expect(player.getGaps()).toEqual(sessionGaps('E1', spans, Date.parse('2026-10-21T20:00:00Z')).gaps);
+        expect(host.querySelectorAll('.mtg-gap-marker:not(.mtg-gap-marker-point)')).toHaveLength(spans.length);
+        player.seekDeviceTime('2026-10-21T20:00:30Z');
+        expect(tech.media.current).toBe(30);
+        expect(player.getDeviceTime()).toBe(Date.parse('2026-10-21T20:00:30Z'));
     });
 });

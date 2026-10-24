@@ -1,4 +1,4 @@
-import type { EventName, Gap, GapTimeline, Player, SetupConfig } from '../src/global.ts';
+import type { EventName, Gap, GapTimeline, Player, SessionVideo, SetupConfig } from '../src/global.ts';
 
 type Stream = 'archive' | 'dvr' | 'live';
 
@@ -7,7 +7,10 @@ interface Source {
     readonly file: string | undefined;
     readonly live: boolean;
     readonly timeline?: GapTimeline;
+    readonly session?: SessionVideo;
 }
+
+type GapOptions = Omit<NonNullable<SetupConfig['playlist']>[number], 'sources'>;
 
 const HOST_ID = 'player';
 const BLOCK_START = '2026-10-21T20:00:00Z';
@@ -30,6 +33,8 @@ const GAP_STREAMS: Readonly<Record<GapTimeline, string>> = {
     padded: `/gaps/E1/${SPANS}/index.m3u8`,
     compressed: `/gaps/E4/${SPANS}/index.m3u8`,
 };
+const SESSION_VIDEO_PATH = '/mock-api/session-video';
+const ENCODINGS: Readonly<Record<GapTimeline, string>> = { padded: 'E1', compressed: 'E4' };
 const FAULTS: Readonly<Record<string, string | undefined>> = {
     '403': '/faults/403/index.m3u8',
     '404': '/faults/404/index.m3u8',
@@ -49,6 +54,8 @@ const LOGO = `data:image/svg+xml,${encodeURIComponent(
 )}`;
 
 const timelineSelect = document.querySelector<HTMLSelectElement>('#timeline');
+const gapSourceSelect = document.querySelector<HTMLSelectElement>('#gap-source');
+const seedInput = document.querySelector<HTMLInputElement>('#seed');
 const skipGapsBox = document.querySelector<HTMLInputElement>('#skip-gaps');
 const logoBox = document.querySelector<HTMLInputElement>('#logo');
 const deviceInput = document.querySelector<HTMLInputElement>('#device-time');
@@ -97,16 +104,20 @@ const streamSource = (name: Stream): Source => {
     return { label: name === 'dvr' ? 'DVR' : 'Live', file: STREAMS[name], live: name === 'live' };
 };
 
+const gapOptions = (source: Source): GapOptions => {
+    if (source.timeline === undefined) {
+        return {};
+    }
+    return source.session === undefined
+        ? { timeline: source.timeline, blockStartUtc: BLOCK_START, gaps: gapList(source.timeline) }
+        : { timeline: source.timeline, sessionVideo: source.session };
+};
+
 const toConfig = (source: Source): SetupConfig => ({
     playlist:
         source.file === undefined
             ? []
-            : [
-                  {
-                      sources: [{ file: source.file, type: 'hls' }],
-                      ...(source.timeline === undefined ? {} : { timeline: source.timeline, blockStartUtc: BLOCK_START, gaps: gapList(source.timeline) }),
-                  },
-              ],
+            : [{ sources: [{ file: source.file, type: 'hls' }], ...gapOptions(source) }],
     aspectratio: '16:9',
     autostart: true,
     mute: true,
@@ -209,8 +220,37 @@ const open = (source: Source): void => {
     show();
 };
 
+const selectedSeed = (): number => Math.max(1, Math.floor(Number(seedInput?.value) || 1));
+
+const openSession = async (timeline: GapTimeline, seed: number): Promise<void> => {
+    const url = `${SESSION_VIDEO_PATH}/${String(seed)}`;
+    write(`fetch ${url}`);
+    const response = await fetch(url);
+    if (!response.ok) {
+        write(`fetch ${url} answered HTTP ${String(response.status)}`);
+        return;
+    }
+    const session = (await response.json()) as SessionVideo;
+    const detail = session.archiveVideos[0]?.videoDetails[0];
+    write(`session video ${String(session.videoStatuses.length)} videoStatuses, block ${session.archiveVideos[0]?.date ?? '-'} ${detail?.hourRange ?? '-'}`);
+    open({
+        label: `Archive, ${timeline} gaps from the session video API, seed ${String(seed)}`,
+        file: `/gaps/${ENCODINGS[timeline]}/seed-${String(seed)}/index.m3u8`,
+        live: false,
+        timeline,
+        session,
+    });
+};
+
 const openStream = (name: Stream): void => {
     stream = name;
+    const timeline = selectedTimeline();
+    if (name === 'archive' && timeline !== undefined && gapSourceSelect?.value === 'api') {
+        openSession(timeline, selectedSeed()).catch((error: unknown) => {
+            write(`fetch failed: ${String(error)}`);
+        });
+        return;
+    }
     open(streamSource(name));
 };
 
@@ -220,14 +260,16 @@ streamButtons.forEach((button) => {
     });
 });
 
-timelineSelect?.addEventListener('change', () => {
-    openStream('archive');
+[timelineSelect, gapSourceSelect, seedInput].forEach((control) => {
+    control?.addEventListener('change', () => {
+        openStream('archive');
+    });
 });
 
 [skipGapsBox, logoBox].forEach((box) => {
     box?.addEventListener('change', () => {
         if (current !== undefined) {
-            open(stream === undefined ? current : streamSource(stream));
+            open(current);
         }
     });
 });

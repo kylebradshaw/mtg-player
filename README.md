@@ -138,6 +138,7 @@ Requires node 22.21.1 and pnpm 11.28.1 (`mise.toml`).
 | `src/plugin.ts` | The `mtg` Video.js plugin: events, state, DVR values, classes, errors, buttons |
 | `src/config.ts`, `src/timeline.ts`, `src/state.ts`, `src/naming.ts` | Pure logic |
 | `src/gaps.ts`, `src/components/gap-markers.ts` | The device clock and the gaps: media time to device time and back, the active gap, the markers |
+| `src/session.ts` | The gap list and the block start from a session video API response |
 | `src/errors/` | Error registry, classification, payload |
 
 No comments in source, enforced by `test/unit/guards.test.ts`.

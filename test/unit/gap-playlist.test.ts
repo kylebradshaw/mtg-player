@@ -10,6 +10,8 @@ import {
     gapUrl,
     isEncoding,
     parseSpans,
+    seedSpans,
+    spansOf,
     seekBefore,
     type Span,
     timelineGaps,
@@ -45,6 +47,14 @@ describe('gap spans', () => {
 
     it.each([...ENCODINGS.map((encoding) => [encoding, true] as const), ['E5', false] as const, ['', false] as const])('isEncoding(%s) = %s', (value, expected) => {
         expect(isEncoding(value)).toBe(expected);
+    });
+});
+
+describe('gap spans of a route', () => {
+    it('reads a span list or the schedule of a session video seed', () => {
+        expect(spansOf('0-20,300-420')).toEqual(parseSpans('0-20,300-420'));
+        expect(spansOf(seedSpans(42))).toEqual(gapSchedule(42));
+        expect(seedSpans(7)).toBe('seed-7');
     });
 });
 

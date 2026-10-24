@@ -1,6 +1,6 @@
 # Player contract
 
-Status: 2026-10-23, with the gap rows.
+Status: 2026-10-24, with the session video row.
 
 This is the API that the consumer app and the e2e suite use. `mtgPlayer` implements exactly this contract and nothing more.
 
@@ -35,6 +35,7 @@ File names in the "Used at" column belong to the consumer app or the e2e suite. 
 | `logo` | `{ file, margin: '15', position: 'top-right' }` in LIVE, `null` otherwise | Overlay image |
 | `hlshtml`, `primary`, `stretching`, `liveTimeout` | `true`, `'html5'`, `'fit'`, `0` | No visible effect, accepted |
 | `playlist[0].gaps`, `.timeline`, `.blockStartUtc` | `[{ position, startUtc, endUtc }]`, `'compressed'` or `'padded'` (default `'compressed'`), an ISO UTC time | The gap list of an ARCHIVE block (`docs/GAPS.md`). The player draws the gaps and keeps the device clock. Without it, nothing changes. Proven by `test/unit/gaps.test.ts` and `test/component/gaps.test.ts`. |
+| `playlist[0].sessionVideo` | The session video API response: `{ timeZoneDifferenceInMinutes, videoStatuses: [{ on, off }], archiveVideos: [{ date, videoDetails: [{ hourRange, videoLocation }] }] }` | The player finds the playing block (the `videoDetails` entry whose `videoLocation` is in the source URL, or the only entry) and sets `blockStartUtc` and the gaps between the `videoStatuses` from it. Explicit `gaps` and `blockStartUtc` win. Proven by `test/unit/session.test.ts`, `test/component/gaps.test.ts` and contract "ARCHIVE with a session video response". |
 | `skipGaps` | `true` or `false` (default) | `true`: entering a padded gap seeks to its end. A compressed join plays on. |
 
 Proven by `test/unit/config.test.ts` and `test/component/plugin.test.ts`.
