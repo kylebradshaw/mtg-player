@@ -104,7 +104,7 @@ Keep any existing entries; only the order of these two scripts matters. The bund
 - [docs/baseline/player-contract.md](docs/baseline/player-contract.md): the API this library promises, and the test that proves each part
 - [docs/errors/README.md](docs/errors/README.md): every error code, generated from `src/errors/registry.ts`
 - [docs/skins.md](docs/skins.md): how to make a skin
-- [docs/DEMO.md](docs/DEMO.md): the dev page, its controls and the gap encodings
+- [docs/DEMO.md](docs/DEMO.md): the demo page and its controls
 
 ## Develop
 
@@ -122,7 +122,7 @@ Requires node 22.21.1 and pnpm 11.28.1 (`mise.toml`).
 | `pnpm streams` | Local HLS test streams with ffmpeg, into `test/media/` |
 | `pnpm test:browser` | Real Chromium tests against the local streams (needs `pnpm exec playwright install chromium`) |
 | `pnpm docs:errors` | Regenerate `docs/errors/` from the registry |
-| `pnpm dev` | Dev page at `/dev/index.html` against the local streams |
+| `pnpm dev` | Demo page at `/dev/index.html` against the local streams |
 | `pnpm pack` | The tarball for the consumer app |
 
 `scripts/check.sh <phase> <run>` runs the checks for a phase and writes the logs to `/tmp/mtg-player/run-<run>/`.
@@ -144,4 +144,4 @@ No comments in source, enforced by `test/unit/guards.test.ts`.
 
 ## Demo page
 
-`pnpm streams && pnpm build && pnpm dev` opens the dev page. Pick a stream, or pick a gap encoding to open a 30 minute archive with gaps. [docs/DEMO.md](docs/DEMO.md) explains each control, each encoding and what to expect.
+`pnpm streams && pnpm build && pnpm dev` opens the demo page. It shows what `mtgPlayer` adds on top of Video.js, with the public API only: the skins, the seek buttons, the DVR values, the gaps and the device clock, and the error codes. [docs/DEMO.md](docs/DEMO.md) explains each control and what to expect.

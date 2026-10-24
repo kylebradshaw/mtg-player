@@ -1,158 +1,249 @@
-import { STREAMS } from '../test/browser/support.ts';
-import { archiveWindow, SESSION_VIDEO_PATH, sessionGaps, type SessionVideoResponse, statusGaps } from '../test/support/session-video.ts';
-import { type Encoding, formatSpans, gapAround, gapUrl, isEncoding, seekBefore, type Span, timelineGaps } from '../test/support/gap-playlist.ts';
-import { type GapItem, ViewDouble, type Mode, VideoMode } from '../test/support/scenarios.ts';
+import type { EventName, Gap, GapTimeline, Player, SetupConfig } from '../src/global.ts';
 
-const FILES: Readonly<Record<Mode, string>> = {
-    [VideoMode.LIVE]: STREAMS.live,
-    [VideoMode.HISTORY]: STREAMS.live,
-    [VideoMode.ARCHIVE]: STREAMS.vod,
+type Stream = 'archive' | 'dvr' | 'live';
+
+interface Source {
+    readonly label: string;
+    readonly file: string | undefined;
+    readonly live: boolean;
+    readonly timeline?: GapTimeline;
+}
+
+const HOST_ID = 'player';
+const BLOCK_START = '2026-10-21T20:00:00Z';
+const BLOCK_DATE = BLOCK_START.slice(0, 10);
+const MS = 1000;
+const LEAD_S = 5;
+const GAP_SPANS: readonly (readonly [number, number])[] = [
+    [60, 80],
+    [240, 360],
+    [600, 610],
+    [1200, 1500],
+];
+const SPANS = GAP_SPANS.map(([start, end]) => `${String(start)}-${String(end)}`).join(',');
+const STREAMS: Readonly<Record<Stream, string>> = {
+    archive: '/test/media/archive/index.m3u8',
+    dvr: '/live/dvr.m3u8',
+    live: '/live/live.m3u8',
 };
-
-const MODE_NAMES: Readonly<Record<Mode, string>> = {
-    [VideoMode.LIVE]: 'Live',
-    [VideoMode.HISTORY]: 'DVR',
-    [VideoMode.ARCHIVE]: 'Archive',
+const GAP_STREAMS: Readonly<Record<GapTimeline, string>> = {
+    padded: `/gaps/E1/${SPANS}/index.m3u8`,
+    compressed: `/gaps/E4/${SPANS}/index.m3u8`,
 };
+const FAULTS: Readonly<Record<string, string | undefined>> = {
+    '403': '/faults/403/index.m3u8',
+    '404': '/faults/404/index.m3u8',
+    '500': '/faults/500/index.m3u8',
+    unreachable: 'http://127.0.0.1:9/index.m3u8',
+    none: undefined,
+};
+const SEEK_STEPS: readonly (readonly [number, string])[] = [
+    [60, 'forward-60'],
+    [10, 'forward-10'],
+    [-10, 'back-10'],
+    [-60, 'back-60'],
+];
+const EVENTS: readonly EventName[] = ['ready', 'play', 'pause', 'buffer', 'complete', 'seek', 'seeked', 'error', 'fullscreen', 'gap', 'remove'];
+const LOGO = `data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="56" height="22"><rect width="56" height="22" rx="4" fill="#c00"/><text x="28" y="16" fill="#fff" font-family="sans-serif" font-size="13" text-anchor="middle">MTG</text></svg>',
+)}`;
 
-const EVENTS = ['ready', 'play', 'pause', 'buffer', 'complete', 'seek', 'seeked', 'error', 'fullscreen', 'gap', 'remove'] as const;
-
-const factory = globalThis.mtgPlayer;
+const timelineSelect = document.querySelector<HTMLSelectElement>('#timeline');
+const skipGapsBox = document.querySelector<HTMLInputElement>('#skip-gaps');
+const logoBox = document.querySelector<HTMLInputElement>('#logo');
+const deviceInput = document.querySelector<HTMLInputElement>('#device-time');
+const deviceButton = document.querySelector<HTMLButtonElement>('#seek-device');
+const gapsList = document.querySelector<HTMLOListElement>('#gaps');
 const log = document.getElementById('log');
-const status = document.getElementById('status');
-const encodingSelect = document.querySelector<HTMLSelectElement>('#encoding');
-const modeButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-mode]')];
-const nextButton = document.querySelector<HTMLButtonElement>('#next-gap');
-const skipButton = document.querySelector<HTMLButtonElement>('#skip-gap');
-let seed = Number(new URLSearchParams(location.search).get('seed') ?? Date.now());
-let current: Mode | undefined;
-let view: ViewDouble | undefined;
-let loaded: Encoding | undefined;
-let spans: Span[] = [];
-let blockStart = 0;
+const streamButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-stream]')];
+
+const player: Player = globalThis.mtgPlayer(HOST_ID);
+let current: Source | undefined;
+let stream: Stream | undefined;
+let offset = 0;
+let activeGap = '-';
+let lastError = '-';
+let lastTime = '-';
+
+const utc = (seconds: number): string => new Date(Date.parse(BLOCK_START) + seconds * MS).toISOString();
+
+const clock = (ms: number): string => new Date(ms).toISOString().slice(11, 19);
+
+const gapList = (timeline: GapTimeline): Gap[] => {
+    let removed = 0;
+    return GAP_SPANS.map(([start, end]) => {
+        const gap = { position: start - removed, startUtc: utc(start), endUtc: utc(end) };
+        removed += timeline === 'compressed' ? end - start : 0;
+        return gap;
+    });
+};
+
+const selectedTimeline = (): GapTimeline | undefined => {
+    const value = timelineSelect?.value;
+    return value === 'padded' || value === 'compressed' ? value : undefined;
+};
+
+const archiveSource = (): Source => {
+    const timeline = selectedTimeline();
+    return timeline === undefined
+        ? { label: 'Archive, no gaps', file: STREAMS.archive, live: false }
+        : { label: `Archive, ${timeline} gaps`, file: GAP_STREAMS[timeline], live: false, timeline };
+};
+
+const streamSource = (name: Stream): Source => {
+    if (name === 'archive') {
+        return archiveSource();
+    }
+    return { label: name === 'dvr' ? 'DVR' : 'Live', file: STREAMS[name], live: name === 'live' };
+};
+
+const toConfig = (source: Source): SetupConfig => ({
+    playlist:
+        source.file === undefined
+            ? []
+            : [
+                  {
+                      sources: [{ file: source.file, type: 'hls' }],
+                      ...(source.timeline === undefined ? {} : { timeline: source.timeline, blockStartUtc: BLOCK_START, gaps: gapList(source.timeline) }),
+                  },
+              ],
+    aspectratio: '16:9',
+    autostart: true,
+    mute: true,
+    skin: { name: source.live ? 'mtg--live' : 'mtg' },
+    skipGaps: skipGapsBox?.checked === true,
+    logo: logoBox?.checked === true ? { file: LOGO, position: 'top-right' } : null,
+});
 
 const write = (line: string): void => {
     log?.prepend(`${new Date().toISOString().slice(11, 23)} ${line}\n`);
 };
 
-const total = (gaps: readonly Span[]): number => gaps.reduce((sum, { start, end }) => sum + end - start, 0);
-
-const showStatus = (): void => {
-    modeButtons.forEach((button) => {
-        button.setAttribute('aria-pressed', String(button.dataset.mode === current));
+const show = (): void => {
+    const device = player.getDeviceTime();
+    const values: Readonly<Record<string, string>> = {
+        'out-state': player.getState(),
+        'out-time': lastTime,
+        'out-device': device === undefined ? '-' : `${clock(device)} UTC`,
+        'out-gap': activeGap,
+        'out-error': lastError,
+        'out-classes': document.getElementById(HOST_ID)?.className ?? '-',
+    };
+    Object.entries(values).forEach(([id, text]) => {
+        const target = document.getElementById(id);
+        if (target !== null) {
+            target.textContent = text;
+        }
     });
-    if (nextButton !== null) {
-        nextButton.disabled = loaded === undefined;
+    streamButtons.forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.stream === stream));
+    });
+    if (deviceButton !== null) {
+        deviceButton.disabled = current?.timeline === undefined;
     }
-    if (status === null || current === undefined) {
-        return;
-    }
-    const encoding = loaded === undefined ? 'no gaps' : (encodingSelect?.selectedOptions[0]?.text ?? loaded);
-    const gaps = loaded === undefined ? '' : ` · seed ${String(seed)} · ${String(spans.length)} gaps, ${String(total(spans))} s`;
-    status.textContent = current === VideoMode.ARCHIVE ? `${MODE_NAMES[current]} · ${encoding}${gaps}` : MODE_NAMES[current];
 };
 
-const loadGaps = async (): Promise<Span[]> => {
-    const sessionVideo = (await (await fetch(`${SESSION_VIDEO_PATH}/${String(seed)}`)).json()) as SessionVideoResponse;
-    const block = archiveWindow(sessionVideo);
-    blockStart = block?.start ?? 0;
-    const gaps = block === undefined ? [] : statusGaps(sessionVideo.videoStatuses, block);
-    const lengths = gaps.map(({ start, end }) => end - start);
-    write(
-        `session-video seed=${String(seed)} statuses=${String(sessionVideo.videoStatuses.length)} gaps=${String(gaps.length)} length=${String(Math.min(...lengths))}-${String(Math.max(...lengths))}s total=${String(total(gaps))}s spans=${formatSpans(gaps)}`,
+const showGaps = (): void => {
+    gapsList?.replaceChildren(
+        ...player.getGaps().map((gap) => {
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = `seek(${String(Math.max(0, gap.position - LEAD_S))})`;
+            button.addEventListener('click', () => {
+                player.seek(Math.max(0, gap.position - LEAD_S));
+            });
+            item.append(`position ${String(gap.position)} s, ${clock(Date.parse(gap.startUtc))} to ${clock(Date.parse(gap.endUtc))} UTC `, button);
+            return item;
+        }),
     );
-    return gaps;
 };
 
-let ready = loadGaps().then((gaps) => {
-    spans = gaps;
-});
-
-const selectedEncoding = (): Encoding | undefined => {
-    const value = encodingSelect?.value ?? '';
-    return isEncoding(value) ? value : undefined;
-};
-
-const source = (mode: Mode): string => {
-    loaded = mode === VideoMode.ARCHIVE ? selectedEncoding() : undefined;
-    if (loaded === undefined) {
-        return FILES[mode];
-    }
-    write(`gaps ${loaded} count=${String(spans.length)}`);
-    return gapUrl(loaded, spans);
-};
-
-const deviceTime = (target: ViewDouble): string => {
-    const time = target.player.getDeviceTime();
-    return time === undefined ? '-' : new Date(time).toISOString().slice(11, 19);
-};
-
-const open = async (mode: Mode): Promise<void> => {
-    await ready;
-    current = mode;
-    const file = source(mode);
-    const gaps: GapItem = loaded === undefined ? {} : sessionGaps(loaded, spans, blockStart);
-    const opened = new ViewDouble(factory, mode, file, gaps);
+const listen = (): void => {
+    player.on('time', (event) => {
+        offset = event.currentTime;
+        lastTime = `position ${event.position.toFixed(1)}, currentTime ${event.currentTime.toFixed(1)}, duration ${event.duration.toFixed(1)}`;
+        show();
+    });
+    player.on('gap', (event) => {
+        activeGap = event.active ? `${clock(Date.parse(event.startUtc))} to ${clock(Date.parse(event.endUtc))} UTC at ${String(event.position)} s` : '-';
+    });
+    player.on('error', (event) => {
+        lastError = `${String(event.code)} ${event.name}, action ${event.action}`;
+    });
     EVENTS.forEach((name) => {
-        opened.player.on(name, (event) => {
-            write(
-                `${name} ${JSON.stringify(event)} state=${opened.player.getState()} position=${opened.player.getPosition().toFixed(1)} duration=${opened.player.getDuration().toFixed(1)} device=${deviceTime(opened)}`,
-            );
+        player.on(name, (event) => {
+            write(`${name} ${JSON.stringify(event)}`);
+            show();
         });
     });
-    view = opened;
-    showStatus();
 };
 
-modeButtons.forEach((button) => {
+const addSeekButtons = (): void => {
+    SEEK_STEPS.forEach(([step, name]) => {
+        player.addButton(
+            '',
+            `${step < 0 ? 'Back' : 'Forward'} ${String(Math.abs(step))} seconds`,
+            () => {
+                player.seek(offset + step);
+            },
+            name,
+            `demo-seek demo-seek-${name}`,
+        );
+    });
+};
+
+const open = (source: Source): void => {
+    current = source;
+    offset = 0;
+    activeGap = '-';
+    lastError = '-';
+    lastTime = '-';
+    write(`setup ${source.label} ${source.file ?? 'without a source'}`);
+    player.setup(toConfig(source));
+    listen();
+    if (!source.live) {
+        addSeekButtons();
+    }
+    showGaps();
+    show();
+};
+
+const openStream = (name: Stream): void => {
+    stream = name;
+    open(streamSource(name));
+};
+
+streamButtons.forEach((button) => {
     button.addEventListener('click', () => {
-        void open(button.dataset.mode as Mode);
+        openStream(button.dataset.stream as Stream);
     });
 });
 
-encodingSelect?.addEventListener('change', () => {
-    void open(VideoMode.ARCHIVE);
+timelineSelect?.addEventListener('change', () => {
+    openStream('archive');
 });
 
-nextButton?.addEventListener('click', () => {
-    if (view === undefined || loaded === undefined) {
-        return;
-    }
-    const position = view.player.getPosition();
-    const next = seekBefore(timelineGaps(loaded, spans), position);
-    if (next === undefined) {
-        write(`jump ${loaded} no gap after ${position.toFixed(1)}`);
-        return;
-    }
-    write(`jump ${loaded} gap=${formatSpans([next.gap])} seek=${String(next.seek)}`);
-    view.player.seek(next.seek);
-});
-
-document.getElementById('new-gaps')?.addEventListener('click', () => {
-    seed = Date.now();
-    history.replaceState(null, '', `?seed=${String(seed)}`);
-    ready = loadGaps().then((gaps) => {
-        spans = gaps;
+[skipGapsBox, logoBox].forEach((box) => {
+    box?.addEventListener('change', () => {
+        if (current !== undefined) {
+            open(stream === undefined ? current : streamSource(stream));
+        }
     });
-    if (current === VideoMode.ARCHIVE) {
-        void open(current);
-    }
 });
 
-const currentGap = (): Span | undefined =>
-    view === undefined || loaded === undefined ? undefined : gapAround(timelineGaps(loaded, spans), view.player.getPosition());
-
-skipButton?.addEventListener('click', () => {
-    const gap = currentGap();
-    if (view === undefined || loaded === undefined || gap === undefined) {
-        return;
-    }
-    write(`skip ${loaded} gap=${formatSpans([gap])} from=${view.player.getPosition().toFixed(1)} seek=${String(gap.end)}`);
-    view.player.seek(gap.end);
+deviceButton?.addEventListener('click', () => {
+    const value = deviceInput?.value ?? '';
+    write(`seekDeviceTime ${BLOCK_DATE}T${value}Z`);
+    player.seekDeviceTime(`${BLOCK_DATE}T${value}Z`);
 });
 
-setInterval(() => {
-    if (skipButton !== null) {
-        skipButton.disabled = currentGap() === undefined;
-    }
-}, 500);
+document.querySelectorAll<HTMLButtonElement>('button[data-fault]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const fault = button.dataset.fault ?? 'none';
+        stream = undefined;
+        open({ label: `Fault ${fault}`, file: FAULTS[fault], live: false });
+    });
+});
+
+openStream('archive');

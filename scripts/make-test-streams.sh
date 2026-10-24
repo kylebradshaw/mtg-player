@@ -11,9 +11,6 @@ encode() {
 }
 encode vod 600 "$clip" 50
 encode short 6 "$clip" 50
-encode live 300 "$clip" 50
 encode archive 1800 "testsrc2=size=320x240:rate=5" 10 "-hls_flags program_date_time"
 encode filler 1800 "color=c=black:size=320x240:rate=5" 10
-grep -v -e '#EXT-X-ENDLIST' -e '#EXT-X-PLAYLIST-TYPE' "$root/live/index.m3u8" > "$root/live/live.tmp"
-mv "$root/live/live.tmp" "$root/live/index.m3u8"
 echo "streams written to $root"

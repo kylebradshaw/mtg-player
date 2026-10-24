@@ -3,43 +3,80 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>mtgPlayer dev page</title>
+        <title>mtgPlayer demo</title>
         <link rel="stylesheet" href="/node_modules/video.js/dist/video-js.css" />
         <script src="/node_modules/video.js/dist/video.min.js"></script>
         <script src="/dist/mtg-player.min.js"></script>
         <style>
-            body { font-family: sans-serif; max-width: 760px; margin: 24px auto; padding: 0 16px; }
+            body { font-family: sans-serif; max-width: 820px; margin: 24px auto; padding: 0 16px; }
+            h1 { font-size: 20px; }
+            p { font-size: 14px; }
             fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
             button[aria-pressed='true'] { font-weight: bold; }
-            #status { font-size: 14px; }
-            pre { background: #f2f2f2; height: 240px; overflow: auto; padding: 8px; font-size: 12px; }
+            dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 13px; margin: 12px 0; }
+            dt { font-weight: bold; }
+            dd { margin: 0; font-family: monospace; overflow-wrap: anywhere; }
+            #gaps { font-size: 13px; padding-left: 20px; }
+            pre { background: #f2f2f2; height: 220px; overflow: auto; padding: 8px; font-size: 12px; }
+            .demo-seek::before { font-size: 12px; line-height: 3em; }
+            .demo-seek-back-60::before { content: '-60'; }
+            .demo-seek-back-10::before { content: '-10'; }
+            .demo-seek-forward-10::before { content: '+10'; }
+            .demo-seek-forward-60::before { content: '+60'; }
         </style>
     </head>
     <body>
+        <h1>mtgPlayer demo</h1>
+        <p>Video.js plays the stream. Everything on this page comes from mtgPlayer on top of it: the player API and its events, the skins, the seek buttons, the DVR values, the gaps and the device clock, and the error codes.</p>
         <fieldset>
-            <legend>Stream</legend>
-            <button type="button" data-mode="LIVE" aria-pressed="false">Live</button>
-            <button type="button" data-mode="HISTORY" aria-pressed="false">DVR</button>
-            <button type="button" data-mode="ARCHIVE" aria-pressed="false">Archive</button>
+            <legend>Stream and skin</legend>
+            <button type="button" data-stream="archive" aria-pressed="false">Archive</button>
+            <button type="button" data-stream="dvr" aria-pressed="false">DVR</button>
+            <button type="button" data-stream="live" aria-pressed="false">Live</button>
+            <label><input type="checkbox" id="logo" /> Logo</label>
         </fieldset>
         <fieldset>
-            <legend>Archive gaps</legend>
+            <legend>Gaps and device clock (Archive)</legend>
             <label>
-                Encoding
-                <select id="encoding">
-                    <option value="" selected>No gaps</option>
-                    <option value="E1">E1 padded, not marked</option>
-                    <option value="E2">E2 padded, marked EXT-X-GAP</option>
-                    <option value="E3">E3 marked EXT-X-GAP, files missing</option>
-                    <option value="E4">E4 cut out, compressed</option>
+                Gaps
+                <select id="timeline">
+                    <option value="none">No gaps</option>
+                    <option value="padded" selected>Padded: a slate fills each gap</option>
+                    <option value="compressed">Compressed: each gap is cut out</option>
                 </select>
             </label>
-            <button type="button" id="next-gap" disabled>Next gap &minus;5 s</button>
-            <button type="button" id="skip-gap" disabled>Skip this gap</button>
-            <button type="button" id="new-gaps">New gaps</button>
+            <label><input type="checkbox" id="skip-gaps" /> skipGaps</label>
+            <label>
+                Device time (UTC)
+                <input type="time" id="device-time" step="1" min="20:00:00" max="20:30:00" value="20:04:30" />
+            </label>
+            <button type="button" id="seek-device">seekDeviceTime</button>
         </fieldset>
-        <p id="status" aria-live="polite">Pick a stream.</p>
-        <div id="mtg-player"><b class="player-unavailable">Video Unavailable</b></div>
+        <fieldset>
+            <legend>Error codes</legend>
+            <button type="button" data-fault="403">HTTP 403</button>
+            <button type="button" data-fault="404">HTTP 404</button>
+            <button type="button" data-fault="500">HTTP 500</button>
+            <button type="button" data-fault="unreachable">Unreachable host</button>
+            <button type="button" data-fault="none">No source</button>
+        </fieldset>
+        <div id="player"></div>
+        <dl>
+            <dt>getState()</dt>
+            <dd id="out-state">-</dd>
+            <dt>time event</dt>
+            <dd id="out-time">-</dd>
+            <dt>getDeviceTime()</dt>
+            <dd id="out-device">-</dd>
+            <dt>Active gap</dt>
+            <dd id="out-gap">-</dd>
+            <dt>Last error</dt>
+            <dd id="out-error">-</dd>
+            <dt>Host classes</dt>
+            <dd id="out-classes">-</dd>
+        </dl>
+        <p id="gaps-title">getGaps()</p>
+        <ol id="gaps"></ol>
         <pre id="log"></pre>
         <script type="module" src="./dev.ts"></script>
     </body>

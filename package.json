@@ -1,6 +1,6 @@
 {
     "name": "@mtg/player",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "Self-hosted HLS video player built on Video.js 8",
     "license": "UNLICENSED",
     "type": "module",

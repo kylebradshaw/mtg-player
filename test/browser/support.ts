@@ -1,8 +1,10 @@
+import { liveUrl } from '../support/live-playlist.ts';
 import type { Factory } from '../support/scenarios.ts';
 
 export const STREAMS = {
     vod: '/test/media/vod/index.m3u8',
-    live: '/test/media/live/index.m3u8',
+    live: liveUrl('live'),
+    dvr: liveUrl('dvr'),
     short: '/test/media/short/index.m3u8',
 } as const;
 

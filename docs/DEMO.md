@@ -1,6 +1,6 @@
 # Demo page
 
-The dev page (`dev/index.html`) plays the local test streams in the player the way the consumer app does. Use it to see the three stream modes and how the player handles gaps in an archive block. It is a development tool, not part of the package.
+The demo page (`dev/index.html`, `dev/dev.ts`) shows what `mtgPlayer` adds on top of Video.js. It uses only what an app gets from the package: the `window.mtgPlayer` global, the `setup()` options, the events and the getters. It imports nothing from the tests. It is a development tool, not part of the package.
 
 ## Run it
 
@@ -12,67 +12,80 @@ pnpm build
 pnpm dev
 ```
 
-`pnpm streams` writes the HLS test streams to `test/media/` with ffmpeg (about 30 seconds, once). `pnpm dev` opens `http://localhost:5173/dev/index.html`.
+`pnpm streams` writes the HLS test streams to `test/media/` with ffmpeg (about 30 seconds, once). `pnpm dev` opens `http://localhost:5173/dev/index.html`, which starts the archive with padded gaps.
 
 Without a full install, use the symlinked toolchain: `sh scripts/make-test-streams.sh`, `./node_modules/.bin/vite build`, then `./node_modules/.bin/vite --open /dev/index.html`.
+
+## What mtgPlayer adds
+
+Video.js plays the HLS stream and draws its standard controls. Everything in this table comes from `mtgPlayer`:
+
+| Feature | On the page | API |
+| --- | --- | --- |
+| A player API with a state and events | The `getState()` and `time event` rows, the log | `setup`, `on`, `getState`, `getPosition`, `getDuration`, events `play`, `buffer`, `time`, `seek`, ... |
+| Skins | Live has no play button and no progress bar. The host classes row shows the skin. | `skin.name`: `mtg`, `mtg--live` |
+| Seek buttons | -60, -10, +10, +60 in the control bar (not on Live) | `addButton(img, tooltip, callback, id, className)` |
+| DVR values | On DVR, `position` is 0 at the live edge and negative behind it, `duration` is the negative window length, `currentTime` is the offset in the window | `time` event, `seek(n < 0)` from the edge, `seek(n >= 0)` from the window start |
+| Gaps | Hatched spans (padded) or points (compressed) on the progress bar, the active gap row, the `mtg-flag-gap` host class, the `gap` events | `playlist[0].gaps`, `timeline`, `skipGaps`, `getGaps()` |
+| Device clock | The `getDeviceTime()` row, and the device time field | `blockStartUtc`, `getDeviceTime()`, `seekDeviceTime(utc)` |
+| Error codes | The last error row: the code, its name and the action the app should take | `error` event, codes in [errors/README.md](errors/README.md) |
+| Logo | The Logo checkbox puts an image in the top right corner | `logo` |
+| Style hooks | The host classes row: `mtg-state-*`, `mtg-skin-*`, `mtg-flag-*` | [skins.md](skins.md) |
 
 ## Controls
 
 | Control | What it does |
 | --- | --- |
-| Stream: Live, DVR, Archive | Starts the player in that mode, as the consumer app does. Live has no play button and no progress bar. DVR is the live stream with the time-shift window and the seek buttons. Archive is a 30 minute recording with the seek buttons. The active mode is shown in bold. |
-| Archive gaps: Encoding | Picks how the gaps in the archive are made (see the next section). Picking an encoding opens Archive at once. "No gaps" plays the plain recording. |
-| Next gap −5 s | Seeks to 5 seconds before the next gap after the current position. Right after you pick an encoding, this is the first gap. Enabled only for an archive with gaps. |
-| Skip this gap | Seeks to the end of the gap at the current position. Enabled only from 1 second before a gap to its end. This also gets E3 out of its stall. |
-| New gaps | Makes a new random gap schedule, puts its seed in the address (`?seed=`), and reloads the archive if it is open |
-| Status line | The mode, the encoding, the seed, and the number and total length of the gaps |
-| Log | Every player event, newest first (see "Read the log") |
+| Archive, DVR, Live | Calls `setup()` for that stream. Archive and DVR use the `mtg` skin with the seek buttons. Live uses `mtg--live`. The active stream is shown in bold. |
+| Logo | Calls `setup()` again with or without a `logo` |
+| Gaps | No gaps, padded or compressed. Opens Archive at once. |
+| skipGaps | Calls `setup()` again with `skipGaps`. A padded gap then seeks to its end. A compressed join plays on in both cases. |
+| Device time, seekDeviceTime | Calls `seekDeviceTime()` with that UTC time on the block date. Enabled when the archive has a gap list. |
+| Error codes | Calls `setup()` with a source that fails: HTTP 403, 404 or 500 for the manifest, a host that does not answer, or no source at all |
+| getGaps() list | One line for each gap that the player reports. The button seeks to 5 seconds before the gap. |
+| Log | Every player event, newest first, and each `setup` and `seekDeviceTime` call of the page |
 
-The seed fixes the gap schedule. Open the page with `?seed=42` to repeat a run. Without a seed, the page uses the current time.
+## The streams
 
-## Encodings
+The dev server serves every stream. The page knows them only by URL, like an app knows its stream server.
 
-The gap schedule comes from a mock session video API (`/mock-api/session-video/<seed>`, from `test/support/session-video.ts`). It has one 30 minute block with a gap of 4 to 120 seconds after every 60 to 120 seconds of video. The page gives this gap list to the player (`playlist[0].gaps`), so the player draws the markers and fires `gap` events for every encoding. The encoding only changes how the stream itself is made.
+| Stream | URL | Content |
+| --- | --- | --- |
+| Archive, no gaps | `/test/media/archive/index.m3u8` | 30 minutes, 320x240, 5 frames per second |
+| Archive, padded | `/gaps/E1/<spans>/index.m3u8` | The same, with a black slate over each gap. Duration 1800. |
+| Archive, compressed | `/gaps/E4/<spans>/index.m3u8` | The same, with each gap cut out. Duration 1350. |
+| DVR | `/live/dvr.m3u8` | A simulated live stream with a sliding 5 minute window |
+| Live | `/live/live.m3u8` | The same live stream, with only the last 3 segments |
+| Faults | `/faults/<status>/index.m3u8` | Answers with that HTTP status |
 
-| Encoding | How the stream is made | What you see | Relation to the real archive |
+The simulated live stream (`test/browser/live.ts`) loops the 10 minute, 640x360, 25 frames per second test video on the wall clock, so a new 2 second segment arrives every 2 seconds and the live edge moves on, as on the media server. Each loop starts with `#EXT-X-DISCONTINUITY`.
+
+The archive is encoded smaller than the live stream to keep its 900 segments small, so it looks more blocky and has a 4:3 frame. The player does not change the resolution: each stream has one rendition.
+
+The page passes this gap list for the archive, with the block start `2026-10-21T20:00:00Z`:
+
+| Gap | Device time (UTC) | Padded position | Compressed position |
 | --- | --- | --- | --- |
-| E1 padded, not marked | Black filler video in each gap. Nothing in the playlist marks it. | Black frames for the length of the gap. Duration 1800. Hatched markers on the bar. | The planned full-length archive with a slate (Path 2) |
-| E2 padded, marked `EXT-X-GAP` | The same filler, with the HLS gap tag | The same as E1. Video.js does not read the tag. | Only if a manifest proxy writes the tag later |
-| E3 marked `EXT-X-GAP`, files missing | The gap tag, and the gap segments return 404 | Playback stalls just before the gap, in `buffering`. Video.js retries the segment about once a second. Use Skip this gap. | Does not happen with our archive. It shows why we do not depend on the tag. |
-| E4 cut out, compressed | The gap is removed from the timeline | Playback goes straight on at the join. Duration is 1800 minus the gaps. Point markers on the bar. Device time jumps by the gap length at the join. | The archive of today (compressed MP4, Path 1) |
+| 1 | 20:01:00 to 20:01:20 | 60 | 60 |
+| 2 | 20:04:00 to 20:06:00 | 240 | 220 |
+| 3 | 20:10:00 to 20:10:10 | 600 | 460 |
+| 4 | 20:20:00 to 20:25:00 | 1200 | 1050 |
 
 The background is in [GAPS.md](GAPS.md).
 
 ## Walkthroughs
 
-With `?seed=42` the schedule has 12 gaps, 648 seconds in total. The first gap is 74 to 88, the second 182 to 212.
-
-1. Play through a padded gap: pick E2, press Next gap −5 s. Playback goes to 69. At 74 the video goes black, the log shows `gap` with `active: true` and `device=20:01:14`, and at 88 `active: false`.
-2. Skip a padded gap: during the black frames of step 1, press Skip this gap. Playback goes to 88.
-3. Recover a stall: pick E3, press Next gap −5 s. Playback stops at about 73.9 and the state stays `buffering`. Press Skip this gap. Playback goes on at 88.
-4. Cross a compressed join: pick E4. The duration is 1152. Press Next gap −5 s (69), and again (163, before the second join at 168). At each join the log shows `gap` with `active: true`, and the device time jumps by the gap length.
-
-## Read the log
-
-Each line is the time, the event and its data, then the player state, the position, the duration and the device time (`-` when the stream has no gap list):
-
-```text
-00:56:18.982 gap {"position":74,"startUtc":"2026-10-21T20:01:14.000Z","endUtc":"2026-10-21T20:01:28.000Z","active":true,"type":"gap"} state=playing position=74.3 duration=1800.0 device=20:01:14
-```
-
-The page also writes its own lines:
-
-| Line | Meaning |
-| --- | --- |
-| `session-video seed=... gaps=... spans=...` | The mock API response: the seed and the gap spans in seconds from the block start |
-| `gaps E2 count=12` | An archive with gaps was opened |
-| `jump E2 gap=74-88 seek=69` | Next gap −5 s |
-| `skip E3 gap=74-88 from=73.9 seek=88` | Skip this gap |
+1. Padded gap: open the page. Press `seekDeviceTime` with 20:04:30. Playback goes to 270, inside the second gap. The video is the black slate, the active gap row shows 20:04:00 to 20:06:00 UTC, and the host classes include `mtg-flag-gap`.
+2. Compressed join: pick Compressed. The duration is 1350 and the markers are points. Press `seekDeviceTime` with 20:04:30. Device time 20:04:30 has no video, so playback goes to the join at 220, and the device time continues from 20:06:00.
+3. Skip a gap: pick Padded, check skipGaps, and press `seek(55)` on the first gap. At 60 the player seeks to 80 by itself.
+4. DVR values: press DVR. `position` is 0 and `duration` about -294. Press -60 in the control bar: `position` goes to about -60. Press +60: it goes back to 0 at the live edge.
+5. Live skin: press Live and check Logo. There is no play button and no progress bar, and the logo is in the top right corner.
+6. Error codes: press each error button. The last error row shows `20403`, `20404`, `20000`, `20001` and `10002`, each with its action.
 
 ## Troubleshooting
 
 | Problem | Cause and fix |
 | --- | --- |
-| The player stays black and the log shows `error` 20404 | No test streams. Run `pnpm streams`. |
+| The player stays black and the last error is `20000` or `20404` | No test streams. Run `pnpm streams`. |
 | A change in `src/` does not show | The page uses the bundle in `dist/`. Run `pnpm build` and reload. |
-| The console shows a 404 for a segment once a second | Expected for E3 |
+| The seek buttons are not visible | Video.js hides the control bar while the mouse does not move. Move the mouse over the player. |

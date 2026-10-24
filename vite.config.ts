@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import { faults } from './test/browser/faults.ts';
 import { gaps } from './test/browser/gaps.ts';
+import { live } from './test/browser/live.ts';
 
 const SKIN = 'src/styles/mtg.css';
 
@@ -17,6 +18,7 @@ export default defineConfig({
         },
         { ...faults(), apply: 'serve' },
         { ...gaps(), apply: 'serve' },
+        { ...live(), apply: 'serve' },
     ],
     build: {
         emptyOutDir: true,

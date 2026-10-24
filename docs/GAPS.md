@@ -70,4 +70,4 @@ One rule converts between the clocks for both time bases. Each gap has a media l
 - A metadata text track with one cue for each gap, for standard `cuechange` events.
 - Device time in the time tooltip of the progress bar.
 
-The dev page shows every case with simulated streams: see [DEMO.md](DEMO.md). The API rows are in [baseline/player-contract.md](baseline/player-contract.md).
+The demo page shows both time bases, `skipGaps` and the device clock on a simulated archive: see [DEMO.md](DEMO.md). The API rows are in [baseline/player-contract.md](baseline/player-contract.md).
