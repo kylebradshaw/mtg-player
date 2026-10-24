@@ -5,6 +5,7 @@ import { gaps } from './test/browser/gaps.ts';
 import { live } from './test/browser/live.ts';
 
 const SKIN = 'src/styles/mtg.css';
+const ORIGIN = Date.now();
 
 export default defineConfig({
     cacheDir: '.cache/vite',
@@ -17,8 +18,8 @@ export default defineConfig({
             },
         },
         { ...faults(), apply: 'serve' },
-        { ...gaps(), apply: 'serve' },
-        { ...live(), apply: 'serve' },
+        { ...gaps(undefined, ORIGIN), apply: 'serve' },
+        { ...live(undefined, ORIGIN), apply: 'serve' },
     ],
     build: {
         emptyOutDir: true,

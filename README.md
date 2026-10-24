@@ -138,11 +138,11 @@ Requires node 22.21.1 and pnpm 11.28.1 (`mise.toml`).
 | `src/plugin.ts` | The `mtg` Video.js plugin: events, state, DVR values, classes, errors, buttons |
 | `src/config.ts`, `src/timeline.ts`, `src/state.ts`, `src/naming.ts` | Pure logic |
 | `src/gaps.ts`, `src/components/gap-markers.ts` | The device clock and the gaps: media time to device time and back, the active gap, the markers |
-| `src/session.ts` | The gap list and the block start from a session video API response |
+| `src/session.ts` | The gap list from a session video API response: the archive block, or the DVR window from the live edge |
 | `src/errors/` | Error registry, classification, payload |
 
 No comments in source, enforced by `test/unit/guards.test.ts`.
 
 ## Demo page
 
-`pnpm streams && pnpm build && pnpm dev` opens the demo page. It shows what `mtgPlayer` adds on top of Video.js, with the public API only: the skins, the seek buttons, the DVR values, the gaps and the device clock, and the error codes. [docs/DEMO.md](docs/DEMO.md) explains each control and what to expect.
+`pnpm streams && pnpm build && pnpm dev` opens the demo page. It runs the player the way the consumer app does: the page loads the session video response once, and each mode is a video event for the player component double, with the production config. It shows the gaps in ARCHIVE and DVR next to the URL-only setup of today, the device clock, the seek buttons and the error codes. [docs/DEMO.md](docs/DEMO.md) explains each control and what to expect.

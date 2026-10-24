@@ -8,7 +8,7 @@ All notable changes to this project are listed here. The format follows Keep a C
 
 - Device clock and gaps for ARCHIVE blocks: `playlist[0].gaps`, `timeline` and `blockStartUtc`, the `skipGaps` option, the `gap` event, `getGaps()`, `getDeviceTime()` and `seekDeviceTime()`.
 - Gap markers in the seek bar (`mtg-gap-marker`), the host class `mtg-flag-gap` and an `aria-live` gap notice.
-- `playlist[0].sessionVideo`: the player makes the gap list and the block start from a session video API response (`videoStatuses`, `archiveVideos`). Types `SessionVideo`, `VideoStatus`, `ArchiveVideo`, `VideoDetail`.
+- `playlist[0].sessionVideo`: the player makes the gap list from a session video API response (`videoStatuses`). ARCHIVE: the block named by `playlist[0].videoLocation`. DVR: the gaps of the window, from the live edge, with positions relative to it and markers that follow the window. Types `SessionVideo`, `VideoStatus`, `ArchiveVideo`, `VideoDetail`.
 
 ## [0.1.1] - not released
 

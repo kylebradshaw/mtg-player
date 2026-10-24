@@ -18,57 +18,50 @@
             dd { margin: 0; font-family: monospace; overflow-wrap: anywhere; }
             #gaps { font-size: 13px; padding-left: 20px; }
             pre { background: #f2f2f2; height: 220px; overflow: auto; padding: 8px; font-size: 12px; }
-            .demo-seek::before { font-size: 12px; line-height: 3em; }
-            .demo-seek-back-60::before { content: '-60'; }
-            .demo-seek-back-10::before { content: '-10'; }
-            .demo-seek-forward-10::before { content: '+10'; }
-            .demo-seek-forward-60::before { content: '+60'; }
+            #mtg-player { aspect-ratio: 4 / 3; background: #000; }
+            .player-unavailable { display: block; padding-top: 30%; color: #fff; text-align: center; }
+            .F60::before, .F10::before, .R10::before, .R60::before { font-size: 12px; line-height: 3em; }
+            .F60::before { content: '+60'; }
+            .F10::before { content: '+10'; }
+            .R10::before { content: '-10'; }
+            .R60::before { content: '-60'; }
         </style>
     </head>
     <body>
         <h1>mtgPlayer demo</h1>
-        <p>Video.js plays the stream. Everything on this page comes from mtgPlayer on top of it: the player API and its events, the skins, the seek buttons, the DVR values, the gaps and the device clock, and the error codes.</p>
+        <p>The page works like the session view of the consumer app. The page component loads the case view once. Each mode button is a new video event: the player component sets up the player on the same element with the production config, and only the URL changes. With the case view switched on, the player component also gives the player the case view it already has, and mtgPlayer finds the gaps in it.</p>
         <fieldset>
-            <legend>Stream and skin</legend>
-            <button type="button" data-stream="archive" aria-pressed="false">Archive</button>
-            <button type="button" data-stream="dvr" aria-pressed="false">DVR</button>
-            <button type="button" data-stream="live" aria-pressed="false">Live</button>
-            <label><input type="checkbox" id="logo" /> Logo</label>
-        </fieldset>
-        <fieldset>
-            <legend>Gaps and device clock (Archive)</legend>
-            <label>
-                Gaps
-                <select id="timeline">
-                    <option value="none">No gaps</option>
-                    <option value="padded" selected>Padded: a slate fills each gap</option>
-                    <option value="compressed">Compressed: each gap is cut out</option>
-                </select>
-            </label>
-            <label>
-                Gap source
-                <select id="gap-source">
-                    <option value="page" selected>The gap list of the page</option>
-                    <option value="api">The session video API</option>
-                </select>
-            </label>
+            <legend>Case view (page component)</legend>
             <label>Seed <input type="number" id="seed" min="1" step="1" value="42" /></label>
-            <label><input type="checkbox" id="skip-gaps" /> skipGaps</label>
-            <label>
-                Device time (UTC)
-                <input type="time" id="device-time" step="1" min="20:00:00" max="20:30:00" value="20:04:30" />
-            </label>
-            <button type="button" id="seek-device">seekDeviceTime</button>
+            <span id="case-view">-</span>
         </fieldset>
         <fieldset>
-            <legend>Error codes</legend>
+            <legend>Video event (player component)</legend>
+            <button type="button" data-mode="LIVE" aria-pressed="false">LIVE</button>
+            <button type="button" data-mode="HISTORY" aria-pressed="false">Previous 5 (DVR)</button>
+            <button type="button" data-mode="ARCHIVE" aria-pressed="false">ARCHIVE</button>
+            <label>
+                Outages in the media
+                <select id="timeline">
+                    <option value="padded" selected>Padded: a slate fills each outage</option>
+                    <option value="compressed">Compressed: each outage is cut out</option>
+                </select>
+            </label>
+            <label><input type="checkbox" id="gap-data" checked /> Give the player the case view</label>
+        </fieldset>
+        <fieldset>
+            <legend>Device clock</legend>
+            <label>Device time (UTC) <input type="time" id="device-time" step="1" /></label>
+            <button type="button" id="seek-device" disabled>seekDeviceTime</button>
+        </fieldset>
+        <fieldset>
+            <legend>Error codes (ARCHIVE)</legend>
             <button type="button" data-fault="403">HTTP 403</button>
             <button type="button" data-fault="404">HTTP 404</button>
             <button type="button" data-fault="500">HTTP 500</button>
             <button type="button" data-fault="unreachable">Unreachable host</button>
-            <button type="button" data-fault="none">No source</button>
         </fieldset>
-        <div id="player"></div>
+        <div id="mtg-player"><b class="player-unavailable">Video Unavailable</b></div>
         <dl>
             <dt>getState()</dt>
             <dd id="out-state">-</dd>

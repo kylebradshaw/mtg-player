@@ -43,28 +43,31 @@ The player drops a gap with an end that is not after its start, a date it cannot
 
 ## The gap list from the session video API
 
-The page component already calls the session video API. It can give the response to the player as it is, and the player makes the gap list and the block start from it:
+The page component loads the session video response once, whatever the mode. The player component builds the URL for the mode and gives the player the response with the context of that mode. The player makes the gap list from it:
 
 ```ts
-const sessionVideo = await (await fetch(`/api/session-video/${sessionId}`)).json();
-mtgPlayer('mtg-player').setup({
-    playlist: [{ sources: [{ file: archiveUrl(videoLocation), type: 'hls' }], timeline: 'compressed', sessionVideo }],
-});
+player.setup({ playlist: [{ sources: [{ file: dvrUrl, type: 'hls' }], timeline: 'compressed', sessionVideo }] });
+player.setup({ playlist: [{ sources: [{ file: archiveUrl, type: 'hls' }], timeline: 'compressed', sessionVideo, videoLocation }] });
 ```
 
-| Response field | What the player does with it |
-| --- | --- |
-| `archiveVideos[].videoDetails[]` | Finds the playing block: the entry whose `videoLocation` (without the extension) is in the source URL. With only one entry, that entry. Without a match, the player makes no gaps. |
-| `archiveVideos[].date`, `videoDetails[].hourRange`, `timeZoneDifferenceInMinutes` | The block in UTC. `hourRange` is local time, for example `20:00 - 24:00`, which ends at the next midnight. The block start becomes `blockStartUtc`. |
-| `videoStatuses[].on`, `.off` | The periods with video. An `off` of `0001-01-01T00:00:00Z` means that the video is still on. Every part of the block outside these periods is a gap. The player merges overlapping periods and ignores rows with times it cannot read. |
+| Mode | What the player component passes | What the player does |
+| --- | --- | --- |
+| LIVE | Nothing | Live is live: no gaps |
+| DVR | `sessionVideo`, `timeline` | When the DVR window is known, the player puts the live edge at the current time less the delay of the streaming engine (3 target durations) and goes back through the outages to media time 0. The gaps are relative to the live edge, like DVR positions, and their markers follow the window. |
+| ARCHIVE | `sessionVideo`, `timeline`, `videoLocation` (the file the app queued) | The block with that `videoLocation`. Its date, `hourRange` and `timeZoneDifferenceInMinutes` give the block in UTC and `blockStartUtc`. Without a match, no gaps. |
 
-The positions follow `timeline`: in a padded block a gap starts at its wall clock offset, in a compressed block every earlier gap moves it back by its length. A `gaps` list or a `blockStartUtc` in the item wins over the derived value. The app still gives the source URL: `videoLocation` only tells the app which archive file to queue. The pure functions are in `src/session.ts`.
+| Response field | Use |
+| --- | --- |
+| `videoStatuses[].on`, `.off` | The connected periods. An `off` of `0001-01-01T00:00:00Z` means that the video is still on. Every part of the block or the DVR window outside these periods is a gap. The player merges overlapping periods and ignores rows with times it cannot read. |
+| `archiveVideos[].date`, `videoDetails[].hourRange`, `.videoLocation`, `timeZoneDifferenceInMinutes` | The archive block. `hourRange` is local time, for example `20:00 - 24:00`, which ends at the next midnight. |
+
+The player needs every status row that overlaps the block or the window. A response with only the newest row cannot describe older outages, so the API has to send all rows of the session. The positions follow `timeline`: padded, a gap starts at its wall clock offset; compressed, every earlier gap moves it back by its length. A `gaps` list or a `blockStartUtc` in the item wins over the derived values. The app still builds the source URL. The pure functions are in `src/session.ts`.
 
 ## What the player does
 
 | Part | Behavior |
 | --- | --- |
-| Markers | A `GapMarkers` component inside the seek bar. A span (`mtg-gap-marker`) for each padded gap, a point (`mtg-gap-marker-point`) for each compressed join. Each marker has screen reader text, for example "Gap, 20 minutes, 08:20 to 08:40 UTC". No markers when the duration is not finite or the skin has no progress bar. |
+| Markers | A `GapMarkers` component inside the seek bar. A span (`mtg-gap-marker`) for each padded gap, a point (`mtg-gap-marker-point`) for each compressed join. Each marker has screen reader text, for example "Gap, 20 minutes, 08:20 to 08:40 UTC". No markers when the duration is not finite (a DVR window from a session video response excepted) or the skin has no progress bar. |
 | Active gap | A padded gap is active for its length. A compressed join is active for 5 seconds after the join, so the viewer and a screen reader get a notice. A seek over a join does not announce it. |
 | `gap` event | `{ position, startUtc, endUtc, active }`: once with `active: true` on entry, once with `active: false` on exit. The app shows its own translated overlay from this event. |
 | Host class | `mtg-flag-gap` while a gap is active |
@@ -84,9 +87,9 @@ One rule converts between the clocks for both time bases. Each gap has a media l
 
 ## Not covered yet
 
-- LIVE and DVR. The gap list is for archive blocks, also when it comes from a session video response.
+- LIVE. In DVR, the outages after the setup are not added: the response is loaded once, so a later setup with a newer response adds them.
 - A hold mode for compressed joins: pause at the join and run a clock through the gap.
 - A metadata text track with one cue for each gap, for standard `cuechange` events.
 - Device time in the time tooltip of the progress bar.
 
-The demo page shows both time bases, `skipGaps` and the device clock on a simulated archive: see [DEMO.md](DEMO.md). The API rows are in [baseline/player-contract.md](baseline/player-contract.md).
+The demo page shows both time bases and the device clock in ARCHIVE and DVR, with the gaps from a simulated session video API: see [DEMO.md](DEMO.md). The API rows are in [baseline/player-contract.md](baseline/player-contract.md).

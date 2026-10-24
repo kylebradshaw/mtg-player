@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { isLiveWindow, LIVE_WINDOWS, livePlaylist, liveUrl } from '../support/live-playlist.ts';
+import {
+    inOutage,
+    isLiveWindow,
+    isOutageEncoding,
+    LIVE_OUTAGES,
+    LIVE_WINDOWS,
+    livePlaylist,
+    liveUrl,
+    outagePlaylist,
+    outagesBetween,
+    outageUrl,
+} from '../support/live-playlist.ts';
 
 const MEDIA = '/vod';
 const DISCONTINUITY = '#EXT-X-DISCONTINUITY';
@@ -68,6 +79,58 @@ describe('live playlist', () => {
     it('gives only the header for a source without segments', () => {
         expect(livePlaylist('#EXTM3U\n', 3, 100, MEDIA)).toBe(
             playlist(['#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-TARGETDURATION:2', '#EXT-X-MEDIA-SEQUENCE:0', '#EXT-X-DISCONTINUITY-SEQUENCE:0']),
+        );
+    });
+});
+
+describe('live stream with device outages', () => {
+    const FILLER = '/filler';
+    const URLS = { media: MEDIA, filler: FILLER };
+    const SOURCES = { media: FOUR, filler: source(2, 2, 2) };
+    const SHORT = { period: 10, start: 4, length: 4 };
+    const slots = (count: number): number => count * 2 - 300;
+    const fill = (index: number): string[] => ['#EXTINF:2.000000,', `${FILLER}/${name(index)}`];
+
+    it('knows the outage schedule, also before the origin', () => {
+        expect(LIVE_OUTAGES).toEqual({ period: 120, start: 40, length: 16 });
+        expect([inOutage(-200), inOutage(-185), inOutage(-184), inOutage(39), inOutage(40)]).toEqual([true, true, false, false, true]);
+        expect(outagesBetween(-300, 0)).toEqual([
+            { start: -200, end: -184 },
+            { start: -80, end: -64 },
+        ]);
+        expect(outagesBetween(-195, 41)).toEqual([
+            { start: -195, end: -184 },
+            { start: -80, end: -64 },
+            { start: 40, end: 56 },
+        ]);
+        expect(isOutageEncoding('E1')).toBe(true);
+        expect(isOutageEncoding('E2')).toBe(false);
+        expect(outageUrl('E4', 'dvr')).toBe('/live/E4/dvr.m3u8');
+    });
+
+    it('fills a padded outage with the slate and marks both changes', () => {
+        expect(outagePlaylist(SOURCES, 10, slots(5), 'E1', URLS, SHORT)).toBe(
+            playlist([...header(0, 0), ...segment(0), ...segment(1), DISCONTINUITY, ...fill(2), ...fill(0), DISCONTINUITY, ...segment(0)]),
+        );
+    });
+
+    it('cuts a compressed outage out and marks the join', () => {
+        expect(outagePlaylist(SOURCES, 10, slots(5), 'E4', URLS, SHORT)).toBe(playlist([...header(0, 0), ...segment(0), ...segment(1), DISCONTINUITY, ...segment(2)]));
+    });
+
+    it('slides over the joins and the wraps and counts the ones that left the window', () => {
+        expect(outagePlaylist(SOURCES, 3, slots(10), 'E4', URLS, SHORT)).toBe(
+            playlist([...header(3, 1), ...segment(3), DISCONTINUITY, ...segment(0), DISCONTINUITY, ...segment(1)]),
+        );
+    });
+
+    it('gives only the header before the first slot or for a source without segments', () => {
+        expect(outagePlaylist(SOURCES, 3, -300, 'E1', URLS, SHORT)).toBe(playlist(header(0, 0)));
+        expect(outagePlaylist({ media: '#EXTM3U\n', filler: '#EXTM3U\n' }, 3, 100, 'E1', URLS)).toBe(
+            playlist(['#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-TARGETDURATION:2', '#EXT-X-MEDIA-SEQUENCE:0', '#EXT-X-DISCONTINUITY-SEQUENCE:0']),
+        );
+        expect(outagePlaylist({ media: FOUR, filler: '#EXTM3U\n' }, 10, slots(5), 'E1', URLS, SHORT)).toBe(
+            playlist([...header(0, 0), ...segment(0), ...segment(1), DISCONTINUITY, ...segment(0)]),
         );
     });
 });

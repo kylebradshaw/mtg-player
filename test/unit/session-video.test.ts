@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toClock, toDeviceTime } from '../../src/gaps.ts';
-import { archiveWindow, blockWindow, MIN_DATETIME, sessionGaps, sessionVideoResponse, statusGaps, type VideoStatus } from '../support/session-video.ts';
+import { archiveWindow, blockWindow, liveStatuses, MIN_DATETIME, sessionGaps, sessionVideoResponse, statusGaps, type VideoStatus } from '../support/session-video.ts';
+import { LIVE_HISTORY_S, outagesBetween } from '../support/live-playlist.ts';
 import { formatSpans, gapSchedule, parseSpans } from '../support/gap-playlist.ts';
 
 const BLOCK = blockWindow('2026-10-21', '20:00 - 20:30', 0);
@@ -101,5 +102,37 @@ describe('gap list for the player', () => {
         expect(item.timeline).toBe('compressed');
         expect(item.gaps?.map((gap) => gap.position)).toEqual([74, 168]);
         expect(new Date(toDeviceTime(toClock({ sources: [], ...item }), 170) ?? 0).toISOString()).toBe('2026-10-21T20:03:34.000Z');
+    });
+});
+
+describe('simulated live session rows', () => {
+    const ORIGIN = Date.parse('2026-10-24T12:00:00Z');
+    const at = (seconds: number): string => new Date(ORIGIN + seconds * 1000).toISOString();
+    const rows = (statuses: readonly VideoStatus[]): string[][] => statuses.map(({ on, off }) => [on, off]);
+
+    it('lists the connected periods between the outages of the live stream, the current one still open', () => {
+        expect(rows(liveStatuses({ origin: ORIGIN, now: ORIGIN + 100000 }))).toEqual([
+            [at(-300), at(-200)],
+            [at(-184), at(-80)],
+            [at(-64), at(40)],
+            [at(56), MIN_DATETIME],
+        ]);
+    });
+
+    it('has no open row while an outage goes on', () => {
+        expect(rows(liveStatuses({ origin: ORIGIN, now: ORIGIN + 45000 })).at(-1)).toEqual([at(-64), at(40)]);
+    });
+
+    it('adds the live rows to the response, closes the archive block and keeps its gaps', () => {
+        const live = { origin: ORIGIN, now: ORIGIN + 100000 };
+        const response = sessionVideoResponse(42, undefined, live);
+        const block = archiveWindow(response) ?? BLOCK;
+        expect(statusGaps(response.videoStatuses, block)).toEqual(gapSchedule(42));
+        expect(response.videoStatuses[0]).toMatchObject({ on: at(56), off: MIN_DATETIME });
+        const starts = response.videoStatuses.map(({ on }) => Date.parse(on));
+        expect(starts).toEqual([...starts].sort((left, right) => right - left));
+        const window = { start: ORIGIN - LIVE_HISTORY_S * 1000, end: ORIGIN + 100000 };
+        const outages = outagesBetween(-LIVE_HISTORY_S, 100).map(({ start, end }) => ({ start: start + LIVE_HISTORY_S, end: end + LIVE_HISTORY_S }));
+        expect(statusGaps(response.videoStatuses, window)).toEqual(outages);
     });
 });

@@ -44,6 +44,7 @@ export interface PlaylistItem {
     readonly timeline?: GapTimeline;
     readonly blockStartUtc?: string;
     readonly sessionVideo?: SessionVideo;
+    readonly videoLocation?: string;
 }
 
 export type LogoPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';

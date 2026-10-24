@@ -9,7 +9,7 @@ import { field, isManifestRequest, toResponseError, toSourceError, withResponse 
 import { errorPayload } from './errors/payload.ts';
 import { activeEnd, type Clock, fromDeviceTime, gapAt, gapLabel, gapMarks, type GapSpan, toClock, toDeviceTime } from './gaps.ts';
 import { createLogo } from './logo.ts';
-import { sessionItem } from './session.ts';
+import { dvrItem, sessionItem } from './session.ts';
 import { controlBarClassNames, hostClassNames } from './naming.ts';
 import { nextState, stateEvent, type Signal } from './state.ts';
 import * as timeline from './timeline.ts';
@@ -33,6 +33,10 @@ interface SeekableRanges {
 
 const SIGNALS: readonly Signal[] = ['waiting', 'seeking', 'playing', 'ended'];
 
+const MS = 1000;
+
+const LIVE_EDGE_TARGETS = 3;
+
 type ResponseHook = (request: unknown) => void;
 
 export class MtgPlugin extends Plugin {
@@ -42,9 +46,11 @@ export class MtgPlugin extends Plugin {
     private readonly emit: Emit;
     private readonly skin: string;
     private readonly buttons: ComponentType[] = [];
-    private readonly clock: Clock;
-    private readonly markers: GapMarkers | undefined;
-    private readonly notice: HTMLElement | undefined;
+    private clock: Clock;
+    private dvrPending: boolean;
+    private liveClock = false;
+    private markers: GapMarkers | undefined;
+    private notice: HTMLElement | undefined;
     private gap: GapSpan | undefined;
     private applied: string[] = [];
     private pendingSeek: number | undefined;
@@ -67,10 +73,10 @@ export class MtgPlugin extends Plugin {
         this.emit = options.emit;
         this.skin = skinName(options.config);
         this.clock = toClock(sessionItem(options.config.playlist?.[0]));
+        this.dvrPending = this.clock.spans.length === 0 && options.config.playlist?.[0]?.sessionVideo !== undefined;
         this.applyClasses();
         this.controlBar()?.el().classList.add(...controlBarClassNames());
-        this.markers = this.createMarkers();
-        this.notice = this.clock.spans.length === 0 ? undefined : player.el().appendChild(createNotice(this.host.ownerDocument));
+        this.showGaps();
         SIGNALS.forEach((signal) => {
             player.on(signal, () => {
                 this.signal(signal);
@@ -89,11 +95,17 @@ export class MtgPlugin extends Plugin {
         });
         player.on('timeupdate', () => {
             const now = this.timeline();
+            this.anchorDvr(now);
             this.emit('time', { position: timeline.position(now), currentTime: timeline.offset(now), duration: timeline.duration(now) });
             this.watchGap(now.current);
+            if (this.liveClock) {
+                this.renderMarkers(now);
+            }
         });
         player.on(['loadedmetadata', 'durationchange'], () => {
-            this.markers?.render(gapMarks(this.clock, this.timeline().duration));
+            const now = this.timeline();
+            this.anchorDvr(now);
+            this.renderMarkers(now);
         });
         player.on('loadedmetadata', () => {
             this.flushSeek();
@@ -137,7 +149,10 @@ export class MtgPlugin extends Plugin {
     }
 
     gaps(): readonly Gap[] {
-        return this.clock.spans.map((span) => span.gap);
+        const now = this.timeline();
+        return this.clock.spans
+            .filter((span) => !this.liveClock || span.gap.position + span.media >= now.start)
+            .map((span) => this.publicGap(span.gap, now));
     }
 
     deviceTime(): number | undefined {
@@ -145,9 +160,10 @@ export class MtgPlugin extends Plugin {
     }
 
     seekDevice(utc: string | number): void {
-        const position = fromDeviceTime(this.clock, typeof utc === 'number' ? utc : Date.parse(utc));
-        if (position !== undefined) {
-            this.seek(position);
+        const media = fromDeviceTime(this.clock, typeof utc === 'number' ? utc : Date.parse(utc));
+        if (media !== undefined) {
+            const now = this.timeline();
+            this.seek(this.liveClock ? Math.max(0, media - now.start) : media);
         }
     }
 
@@ -195,6 +211,42 @@ export class MtgPlugin extends Plugin {
         }
     }
 
+    private showGaps(): void {
+        if (this.clock.spans.length === 0) {
+            return;
+        }
+        this.markers ??= this.createMarkers();
+        this.notice ??= this.player.el().appendChild(createNotice(this.host.ownerDocument));
+    }
+
+    private anchorDvr(now: timeline.Timeline): void {
+        if (!this.dvrPending || !timeline.isDvr(now)) {
+            return;
+        }
+        this.dvrPending = false;
+        const item = dvrItem(this.config.playlist?.[0], { media: now.end, utc: Date.now() - this.liveDelay() * MS });
+        if (item !== undefined) {
+            this.clock = toClock(item);
+            this.liveClock = true;
+            this.showGaps();
+        }
+    }
+
+    private liveDelay(): number {
+        const playlists = field(field(this.player.tech(true), 'vhs'), 'playlists');
+        const media = field(playlists, 'media');
+        const target = typeof media === 'function' ? field((media as () => unknown).call(playlists), 'targetDuration') : undefined;
+        return typeof target === 'number' ? target * LIVE_EDGE_TARGETS : 0;
+    }
+
+    private renderMarkers(now: timeline.Timeline): void {
+        this.markers?.render(this.liveClock ? gapMarks(this.clock, now.start, now.end) : gapMarks(this.clock, 0, now.duration));
+    }
+
+    private publicGap(gap: Gap, now: timeline.Timeline): Gap {
+        return this.liveClock ? { ...gap, position: gap.position - now.end } : gap;
+    }
+
     private createMarkers(): GapMarkers | undefined {
         const seekBar = this.controlBar()?.getChild('ProgressControl')?.getChild('SeekBar');
         if (seekBar === undefined || this.clock.spans.length === 0) {
@@ -214,11 +266,12 @@ export class MtgPlugin extends Plugin {
         this.gap = next;
         this.applyClasses();
         this.notice?.replaceChildren(next === undefined ? '' : gapLabel(next));
+        const now = this.timeline();
         if (previous !== undefined) {
-            this.emit('gap', { ...previous.gap, active: false });
+            this.emit('gap', { ...this.publicGap(previous.gap, now), active: false });
         }
         if (next !== undefined) {
-            this.emit('gap', { ...next.gap, active: true });
+            this.emit('gap', { ...this.publicGap(next.gap, now), active: true });
             if (next.media > 0 && this.config.skipGaps === true) {
                 this.player.currentTime(activeEnd(next));
             }

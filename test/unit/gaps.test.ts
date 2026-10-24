@@ -135,27 +135,35 @@ describe('gapLabel', () => {
 
 describe('gapMarks', () => {
     it('places a padded gap as a span in percent of the duration', () => {
-        expect(gapMarks(clock('padded'), 4800).map(({ left, width, point }) => [left, width, point])).toEqual([
+        expect(gapMarks(clock('padded'), 0, 4800).map(({ left, width, point }) => [left, width, point])).toEqual([
             [25, 25, false],
             [75, 1.25, false],
         ]);
     });
 
     it('places a compressed join as a point with its label', () => {
-        expect(gapMarks(clock('compressed'), 3000)).toEqual([
+        expect(gapMarks(clock('compressed'), 0, 3000)).toEqual([
             { left: 40, width: 0, point: true, label: 'Gap, 20 minutes, 08:20 to 08:40 UTC' },
             { left: 80, width: 0, point: true, label: 'Gap, 1 minute, 09:00 to 09:01 UTC' },
         ]);
     });
 
     it('keeps every mark inside the bar', () => {
-        expect(gapMarks(clock('padded'), 1800).map(({ left, width }) => [left, width])).toEqual([
+        expect(gapMarks(clock('padded'), 0, 1800).map(({ left, width }) => [left, width])).toEqual([
             [66.66666666666666, 33.33333333333334],
             [100, 0],
         ]);
     });
 
     it.each([0, NaN, Infinity])('draws nothing for the duration %s', (duration) => {
-        expect(gapMarks(clock('padded'), duration)).toEqual([]);
+        expect(gapMarks(clock('padded'), 0, duration)).toEqual([]);
+    });
+
+    it('places the marks inside a sliding window and leaves out the gaps before it', () => {
+        expect(gapMarks(clock('padded'), 1800, 4800).map(({ left, width }) => [left, width])).toEqual([
+            [0, 20],
+            [60, 2],
+        ]);
+        expect(gapMarks(clock('padded'), 3000, 4800).map(({ left, width }) => [left, width])).toEqual([[33.33333333333333, 3.3333333333333335]]);
     });
 });

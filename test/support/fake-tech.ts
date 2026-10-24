@@ -19,6 +19,7 @@ export interface FakeMedia {
     seeking: boolean;
     readyState: number;
     error: unknown;
+    targetDuration: number | undefined;
 }
 
 const initialMedia = (): FakeMedia => ({
@@ -30,6 +31,7 @@ const initialMedia = (): FakeMedia => ({
     seeking: false,
     readyState: 0,
     error: null,
+    targetDuration: undefined,
 });
 
 export class FakeTech extends Tech {
@@ -53,6 +55,10 @@ export class FakeTech extends Tech {
             onResponse: (hook: (request: unknown) => void): void => {
                 this.responseHooks.add(hook);
             },
+        },
+        playlists: {
+            media: (): { targetDuration: number } | undefined =>
+                this.media.targetDuration === undefined ? undefined : { targetDuration: this.media.targetDuration },
         },
     };
 

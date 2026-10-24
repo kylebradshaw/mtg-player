@@ -30,7 +30,7 @@ const sessionVideo: SessionVideo = {
     videoStatuses: [{ on: '2026-10-20T07:00:00Z', off: '0001-01-01T00:00:00Z' }],
     archiveVideos: [{ date: '2026-10-20', videoDetails: [{ hourRange: '04:00 - 08:00', videoLocation: 'block_04_00_08_00.mp4' }] }],
 };
-player.setup({ playlist: [{ sources: [{ file: '/block_04_00_08_00.mp4/playlist.m3u8', type: 'hls' }], timeline: 'padded', sessionVideo }] });
+player.setup({ playlist: [{ sources: [{ file: '/block_04_00_08_00.mp4/playlist.m3u8', type: 'hls' }], timeline: 'padded', sessionVideo, videoLocation: 'block_04_00_08_00.mp4' }] });
 `;
 
 it('the published types let a strict project use the mtgPlayer global and its events', () => {

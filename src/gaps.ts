@@ -86,10 +86,16 @@ export const gapLabel = (span: GapSpan): string =>
 
 const percent = (seconds: number, duration: number): number => Math.min(100, (seconds / duration) * 100);
 
-export const gapMarks = (clock: Clock, duration: number): GapMark[] =>
-    Number.isFinite(duration) && duration > 0
-        ? clock.spans.map((span) => {
-              const left = percent(span.gap.position, duration);
-              return { left, width: Math.min(100 - left, percent(span.media, duration)), point: span.media === 0, label: gapLabel(span) };
-          })
-        : [];
+export const gapMarks = (clock: Clock, start: number, end: number): GapMark[] => {
+    const length = end - start;
+    if (!Number.isFinite(length) || length <= 0) {
+        return [];
+    }
+    return clock.spans
+        .filter((span) => span.gap.position + span.media >= start)
+        .map((span) => {
+            const from = Math.max(span.gap.position, start);
+            const left = percent(from - start, length);
+            return { left, width: Math.min(100 - left, percent(span.gap.position + span.media - from, length)), point: span.media === 0, label: gapLabel(span) };
+        });
+};

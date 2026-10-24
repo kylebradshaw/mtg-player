@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SESSION_VIDEO_PATH, sessionVideoResponse } from '../support/session-video.ts';
-import { GAP_PATH, type GapUrls, gapPlaylist, isEncoding, spansOf } from '../support/gap-playlist.ts';
+import { DEMO_GAPS, GAP_PATH, type GapUrls, gapPlaylist, isEncoding, spansOf } from '../support/gap-playlist.ts';
 import { type DevServer, FAULT_PATH } from './faults.ts';
 
 const ROUTE = /^\/([^/]+)\/([\d.,-]*|seed-\d+)\/index\.m3u8$/;
@@ -13,7 +13,7 @@ export const GAP_URLS: GapUrls = {
     missing: `${FAULT_PATH}/404`,
 };
 
-export const gaps = (root = 'test/media'): { name: string; configureServer: (server: DevServer) => void } => ({
+export const gaps = (root = 'test/media', origin?: number): { name: string; configureServer: (server: DevServer) => void } => ({
     name: 'mtg-gaps',
     configureServer(server) {
         server.middlewares.use(GAP_PATH, (request, response) => {
@@ -34,7 +34,7 @@ export const gaps = (root = 'test/media'): { name: string; configureServer: (ser
                 return;
             }
             response.setHeader('Content-Type', 'application/json');
-            response.end(JSON.stringify(sessionVideoResponse(Number(seed))));
+            response.end(JSON.stringify(sessionVideoResponse(Number(seed), DEMO_GAPS, origin === undefined ? undefined : { origin, now: Date.now() })));
         });
     },
 });
