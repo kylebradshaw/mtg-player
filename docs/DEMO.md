@@ -12,7 +12,7 @@ pnpm build
 pnpm dev
 ```
 
-`pnpm streams` writes the HLS test streams to `test/media/` with ffmpeg (about 30 seconds, once). `pnpm dev` opens `http://localhost:5173/dev/index.html`. The page loads the session video response and shows "Video Unavailable" until you press a mode button.
+`pnpm streams` writes the HLS test streams to `test/media/` with ffmpeg (about 30 seconds, once). `pnpm dev` opens `http://localhost:5173/dev/index.html`. The page loads the session video response and then starts LIVE, as the consumer app does for a session that is streaming. "Video Unavailable" shows until then.
 
 Without a full install, use the symlinked toolchain: `sh scripts/make-test-streams.sh`, `./node_modules/.bin/vite build`, then `./node_modules/.bin/vite --open /dev/index.html`.
 
@@ -60,7 +60,7 @@ The archive is encoded smaller than the live stream to keep its 900 segments sma
 
 ## Walkthroughs
 
-1. The flow: open the page. The log shows the fetch and the number of `videoStatuses`, and the player shows "Video Unavailable". Press ARCHIVE: the log shows the video event and `player component init 1`.
+1. The flow: open the page. The log shows the fetch and the number of `videoStatuses`, then the LIVE video event and `player component init 1`. Press ARCHIVE: the log shows the next video event and init.
 2. ARCHIVE gaps: with seed 42 and padded, the `getGaps()` list has 12 gaps and the progress bar 12 hatched spans. Press `seekDeviceTime` with 20:08:40: the video is the black slate, the active gap row shows 20:08:36 to 20:10:36 UTC, and the host classes include `mtg-flag-gap`.
 3. Compressed: pick compressed. The duration is shorter and the markers are points. A device time inside a gap goes to the join.
 4. DVR gaps: press Previous 5 (DVR). The gaps of the last 5 minutes have negative positions, from the live edge, and their markers move with the window. Press a `seek` button in the list: the slate starts about 5 seconds later.

@@ -171,9 +171,7 @@ const loadCaseView = async (seed: number): Promise<void> => {
         caseViewText.textContent = text;
     }
     write(`case view ${text}`);
-    if (mode !== undefined) {
-        startMode(mode);
-    }
+    startMode(mode ?? VideoMode.LIVE);
 };
 
 const reloadCaseView = (): void => {
