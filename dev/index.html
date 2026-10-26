@@ -20,7 +20,7 @@
             pre { background: #f2f2f2; height: 220px; overflow: auto; padding: 8px; font-size: 12px; }
             #mtg-player { aspect-ratio: 4 / 3; background: #000; }
             .player-unavailable { display: block; padding-top: 30%; color: #fff; text-align: center; }
-            .F60::before, .F10::before, .R10::before, .R60::before { font-size: 12px; line-height: 3em; }
+            .F60::before, .F10::before, .R10::before, .R60::before { font-size: 1em; line-height: 3em; }
             .F60::before { content: '+60'; }
             .F10::before { content: '+10'; }
             .R10::before { content: '-10'; }
@@ -29,7 +29,7 @@
     </head>
     <body>
         <h1>mtgPlayer demo</h1>
-        <p>The page component loads the gaps from the API. Each mode button is a new video event: the video event mode determins the playlist url. How the player handles gaps is also variable to experiment with UX.</p>
+        <p>The page component loads the gaps from the API. Each mode button is a new video event: the video event mode determines the playlist url. How the player handles gaps is also variable to experiment with UX.</p>
         <fieldset>
             <legend>Video Harness</legend>
             <label>Seed <input type="number" id="seed" min="1" step="1" value="42" /></label>
@@ -54,7 +54,7 @@
             <label>Device time (UTC) <input type="time" id="device-time" step="1" /></label>
             <button type="button" id="seek-device" disabled>seekDeviceTime</button>
         </fieldset>
-        <fieldset>
+        <fieldset style="display:none;">
             <legend>Error codes (ARCHIVE)</legend>
             <button type="button" data-fault="403">HTTP 403</button>
             <button type="button" data-fault="404">HTTP 404</button>

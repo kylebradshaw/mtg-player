@@ -23,7 +23,7 @@ Without a full install, use the symlinked toolchain: `sh scripts/make-test-strea
 | 1 | The page component loads the session data once, including the session video response | `fetch /mock-api/session-video/<seed>` on load and when the seed changes. The log and the network pane show it. |
 | 2 | A mode button, an alert or an archive row makes a video event | LIVE, Previous 5 (DVR) and ARCHIVE |
 | 3 | The player component builds the URL and calls `setup()` on the same player | `new ViewDouble(mtgPlayer, mode, url, gapItem)`: `playerOptions()` gives the production config for the mode |
-| 4 | The player component gives the player the data for the gaps | With "Give the player the case view" checked: DVR gets `{ timeline, sessionVideo }`, ARCHIVE gets `{ timeline, sessionVideo, videoLocation }`, LIVE gets nothing |
+| 4 | The player component gives the player the data for the gaps | With "API defined gaps" checked: DVR gets `{ timeline, sessionVideo }`, ARCHIVE gets `{ timeline, sessionVideo, videoLocation }`, LIVE gets nothing |
 | 5 | `complete` sets up again, errors give reload or reinit | The log shows each `player component init`, the last error row shows the decision |
 
 Clear the check box to see what the consumer app has today: the same streams, but the player gets only the URL, so it shows no gaps and has no device clock.
@@ -35,7 +35,7 @@ Clear the check box to see what the consumer app has today: the same streams, bu
 | Seed | Loads the session video response of that seed (another archive block) and restarts the active mode |
 | LIVE, Previous 5 (DVR), ARCHIVE | A video event for that mode. LIVE uses the `mtg--live` skin and the logo, DVR and ARCHIVE the `mtg` skin with the four seek buttons. The active mode is bold. |
 | Outages in the media | How the media server stores an outage: padded (a black slate) or compressed (cut out). It picks the stream (`E1` or `E4`) and the `timeline` that the player component passes. |
-| Give the player the case view | On: the player component passes the session video response. Off: only the URL, as today. |
+| API defined gaps | On: the player component passes the session video response. Off: only the URL, as today. |
 | Device time, seekDeviceTime | Calls `seekDeviceTime()` with that UTC time: on the block date in ARCHIVE, today in DVR. Enabled while the player has a device clock. |
 | Error codes | A video event for ARCHIVE with a source that fails: HTTP 403, 404 or 500 for the manifest, or a host that does not answer |
 | getGaps() list | One line for each gap that the player reports. The button seeks to 5 seconds before the gap. |
@@ -64,14 +64,39 @@ The archive is encoded smaller than the live stream to keep its 900 segments sma
 2. ARCHIVE gaps: with seed 42 and padded, the `getGaps()` list has 12 gaps and the progress bar 12 hatched spans. Press `seekDeviceTime` with 20:08:40: the video is the black slate, the active gap row shows 20:08:36 to 20:10:36 UTC, and the host classes include `mtg-flag-gap`.
 3. Compressed: pick compressed. The duration is shorter and the markers are points. A device time inside a gap goes to the join.
 4. DVR gaps: press Previous 5 (DVR). The gaps of the last 5 minutes have negative positions, from the live edge, and their markers move with the window. Press a `seek` button in the list: the slate starts about 5 seconds later.
-5. Today: clear "Give the player the case view". Same stream, no markers, no gap rows, no device clock.
+5. Today: clear "API defined gaps". Same stream, no markers, no gap rows, no device clock. In ARCHIVE, padded, seek to 583 s: the slate plays, but the active gap stays `-`, because the playlist has no tag there (see [Look at the stream data](#look-at-the-stream-data)).
 6. LIVE: there is no play button, no progress bar and no gaps. The logo is in the top right corner.
 7. Error codes: press each error button. The last error row shows `20403`, `20404`, `20000` or `20001`, each with its action and the decision of the player component.
+
+## Look at the stream data
+
+The player does not read the playlist tags, but the streaming engine keeps the parsed playlist. Each video event makes a new Video.js player, so paste this in the DevTools console after each mode button:
+
+```js
+const vhs = Object.values(videojs.getPlayers()).filter(Boolean).at(-1).tech(true).vhs;
+const m = vhs.playlists.media();
+console.table(m.segments.map((s, i) => ({ i, uri: s.uri, dur: s.duration, disc: !!s.discontinuity, timeline: s.timeline, pdt: s.dateTimeString })));
+vhs.playlists.on('loadedplaylist', () => { const p = vhs.playlists.media(); console.log(p.mediaSequence, p.discontinuitySequence, p.discontinuityStarts); });
+const hook = (req, err, res) => req.uri.includes('.m3u8') && console.log(res.body);
+vhs.xhr.onResponse(hook);
+```
+
+| Line | Output |
+| --- | --- |
+| `console.table` | Right away: one row for each segment of the current playlist. `disc` is true at each `#EXT-X-DISCONTINUITY`, and `pdt` comes from `#EXT-X-PROGRAM-DATE-TIME`. |
+| `loadedplaylist` | One line for each playlist refresh: about every 2 s in LIVE and DVR. ARCHIVE loads its playlist once, before the paste, so it shows nothing. |
+| `onResponse` | The raw text of each playlist that arrives after the paste. Stop it with `vhs.xhr.offResponse(hook)`. For the ARCHIVE text, use `fetch(m.resolvedUri).then((r) => r.text()).then(console.log)`. |
+
+The error `Cannot read properties of undefined (reading 'tech')` means that there is no player yet. When the output stops after a mode button, the listeners are still on the old player: paste again. For the raw text without code, filter the Network pane on `m3u8` and open the Response tab.
+
+What the tags of each stream form tell, and why the player does not use them, is in [GAPS.md](GAPS.md#what-the-stream-says-about-a-gap).
 
 ## Troubleshooting
 
 | Problem | Cause and fix |
 | --- | --- |
+| In DVR, there are no gaps, or a seek into the slate logs no `gap` | The page loads the session video response once, when it opens. Its newest row is still open, so the outages after the page load are not in it, and after about 5 minutes the DVR window has no gaps. Change the seed or reload the page. |
+| The video is black, but the active gap is `-` | "API defined gaps" is clear. The player gets its gaps only from the response, and a padded archive has no tag at a gap. |
 | The player stays black and the last error is `20000` or `20404` | No test streams. Run `pnpm streams`. |
 | A change in `src/` does not show | The page uses the bundle in `dist/`. Run `pnpm build` and reload. |
 | The seek buttons are not visible | Video.js hides the control bar while the mouse does not move. Move the mouse over the player. |

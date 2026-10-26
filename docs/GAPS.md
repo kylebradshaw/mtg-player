@@ -1,6 +1,6 @@
 # Gaps
 
-MTG stands for "mind the gap". A recording device streams video while it is connected. When it loses its connection, the recording has periods without video. The data that the device records at the same time (alerts, measurements, bookmarks) uses device time, a UTC clock. `mtgPlayer` shows each period without video, and it keeps media time and device time aligned across those periods.
+MTG stands for "mind the gap". A recording device streams video while it is connected. When it loses its connection, the recording has periods without video. The data that the device records at the same time uses device time, a UTC clock. `mtgPlayer` shows each period without video, and it keeps media time and device time aligned across those periods.
 
 ## Two time bases
 
@@ -85,9 +85,33 @@ One rule converts between the clocks for both time bases. Each gap has a media l
 | Detect gaps in the media | Too late: the player sees a gap only when it loads that part, so it cannot draw the full timeline. A compressed block has no gap in its timestamps at all. |
 | A gap list from the API | Known before playback, the same for every stream form, and it carries device time. This is what `mtgPlayer` uses. |
 
+## What the stream says about a gap
+
+Without a gap list the player has no gaps, because it does not read the playlist tags. This table shows what the tags of the test streams tell at an outage. The values were measured on the demo streams with seed 42.
+
+| Stream form | Tags at an outage | What a reader of the tags can know |
+| --- | --- | --- |
+| Archive, padded (`E1`) | None. There is no `#EXT-X-DISCONTINUITY` and no `#EXT-X-GAP`, and `#EXT-X-PROGRAM-DATE-TIME` counts on through the slate. | Nothing. The slate is ordinary video. |
+| Archive, padded with `#EXT-X-GAP` (`E2`, `E3`) | `#EXT-X-GAP` on each segment of the outage. `E2` serves a slate for the segment, `E3` a segment that does not exist. | Which segments are missing. But the streaming engine does not read the tag (see [Why a separate list](#why-a-separate-list)). |
+| Archive, compressed (`E4`) | `#EXT-X-DISCONTINUITY` at each join, and a jump in `#EXT-X-PROGRAM-DATE-TIME` | Where each join is, and the length that was cut: the date jump less the duration of the segment before the join. At segment 37 of seed 42 the jump is 16 s, so 14 s were cut. |
+| DVR, padded (`E1`) | `#EXT-X-DISCONTINUITY` before and after the slate. No date tags. | That the timeline changed two times, and the number of segments between the changes. Not which side is the slate, and not the device time. |
+| DVR, compressed (`E4`) | One `#EXT-X-DISCONTINUITY` at the join | That a join occurred. Not the length that was cut. |
+
+A discontinuity tells only that the timeline changes. The test live stream also adds one each time its test video loops, and a real stream adds one when the encoder restarts. A detector that reads each discontinuity as an outage marks real video as a gap. The date tags of the test archive are the time of the encode, not the time of the block, so they give lengths but not device time.
+
+### Detection during playback
+
+The player could watch the segment that plays and set the active gap when it gets to a tag. Only `#EXT-X-GAP` tells "gap" for certain. A compressed join with a date jump is the next best signal. Detection during playback has two limits that no tag removes:
+
+- It finds a gap only when playback gets to it. Thus there are no markers ahead of the play head, and `getGaps()` cannot list the full block.
+- It has no device time: no UTC times, no `getDeviceTime()` and no `seekDeviceTime()`.
+
+The gap list from the session video API stays the source of truth. Stream detection is useful only as a fallback when there is no response, and only for the tags that tell a gap for certain. The test streams cannot decide this, because their tags were written for these tests. To decide, look at a real DVR playlist and a real archive playlist across a known outage: the tags around the outage show which rows of the table apply.
+
 ## Not covered yet
 
-- LIVE. In DVR, the outages after the setup are not added: the response is loaded once, so a later setup with a newer response adds them.
+- LIVE.
+- New outages in DVR. The player knows only the outages in the response that it gets. The page component loads the response once, so the outages after the page load are not in it. After about 5 minutes, the DVR window has no gaps. A setup with a newer response adds them: the page component must load the response again for each DVR video event, or its poll must also refresh `videoStatuses`.
 - A hold mode for compressed joins: pause at the join and run a clock through the gap.
 - A metadata text track with one cue for each gap, for standard `cuechange` events.
 - Device time in the time tooltip of the progress bar.
