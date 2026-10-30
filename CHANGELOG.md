@@ -15,7 +15,11 @@ All notable changes to this project are listed here. The format follows Keep a C
 - The video event modes are LIVE, DVR and VOD.
 - The demo page calls the loaded session video response the track (`TrackView`, `#track-view`) instead of the case view.
 
-## [0.1.1] - not released
+## [0.2.0]
+
+- Concept of a track
+
+## [0.1.1]
 
 - Only the `window.mtgPlayer` global and `mtg-*` classes.
 - TypeScript declarations in `dist/types/` (`import type { Player } from '@mtg/player'`).
