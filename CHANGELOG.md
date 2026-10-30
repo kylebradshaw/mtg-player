@@ -12,7 +12,7 @@ All notable changes to this project are listed here. The format follows Keep a C
 
 ### Changed
 
-- The video event modes are LIVE, DVR and VOD. DVR was HISTORY (Previous 5) and VOD was ARCHIVE, in the demo page, the player component double and the docs. The session video API names (`archiveVideos`, `ArchiveVideo`) do not change.
+- The video event modes are LIVE, DVR and VOD.
 
 ## [0.1.1] - not released
 
