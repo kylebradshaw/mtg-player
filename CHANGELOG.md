@@ -13,6 +13,7 @@ All notable changes to this project are listed here. The format follows Keep a C
 ### Changed
 
 - The video event modes are LIVE, DVR and VOD.
+- The demo page calls the loaded session video response the track (`TrackView`, `#track-view`) instead of the case view.
 
 ## [0.1.1] - not released
 

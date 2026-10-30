@@ -2,7 +2,7 @@ import type { EventName, GapTimeline, SessionVideo } from '../src/global.ts';
 import { HOST_ID } from '../test/support/dom.ts';
 import { type GapItem, type Mode, ViewDouble, VideoMode } from '../test/support/scenarios.ts';
 
-interface CaseView {
+interface TrackView {
     readonly seed: number;
     readonly sessionVideo: SessionVideo;
 }
@@ -24,12 +24,12 @@ const gapDataBox = document.querySelector<HTMLInputElement>('#gap-data');
 const seedInput = document.querySelector<HTMLInputElement>('#seed');
 const deviceInput = document.querySelector<HTMLInputElement>('#device-time');
 const deviceButton = document.querySelector<HTMLButtonElement>('#seek-device');
-const caseViewText = document.getElementById('case-view');
+const trackViewText = document.getElementById('track-view');
 const gapsList = document.querySelector<HTMLOListElement>('#gaps');
 const log = document.getElementById('log');
 const modeButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-mode]')];
 
-let caseView: CaseView | undefined;
+let track: TrackView | undefined;
 let view: ViewDouble | undefined;
 let mode: Mode | undefined;
 let activeGap = '-';
@@ -150,12 +150,12 @@ const start = (selected: Mode, file: string, gaps: GapItem): void => {
 
 const startMode = (selected: Mode): void => {
     mode = selected;
-    const gaps = gapItemOf(selected, caseView?.sessionVideo);
-    write(`video event ${selected}${gaps.sessionVideo === undefined ? ', URL only' : ', with the case view'}`);
-    start(selected, streamOf(selected, caseView?.seed ?? selectedSeed()), gaps);
+    const gaps = gapItemOf(selected, track?.sessionVideo);
+    write(`video event ${selected}${gaps.sessionVideo === undefined ? ', URL only' : ', with the track view'}`);
+    start(selected, streamOf(selected, track?.seed ?? selectedSeed()), gaps);
 };
 
-const loadCaseView = async (seed: number): Promise<void> => {
+const loadTrackView = async (seed: number): Promise<void> => {
     const url = `${SESSION_VIDEO_PATH}/${String(seed)}`;
     write(`page component fetch ${url}`);
     const response = await fetch(url);
@@ -164,18 +164,18 @@ const loadCaseView = async (seed: number): Promise<void> => {
         return;
     }
     const sessionVideo = (await response.json()) as SessionVideo;
-    caseView = { seed, sessionVideo };
+    track = { seed, sessionVideo };
     const streaming = sessionVideo.videoStatuses[0]?.off === '0001-01-01T00:00:00Z';
     const text = `${String(sessionVideo.videoStatuses.length)} videoStatuses, ${streaming ? 'streaming' : 'not streaming'}, archive ${archiveLocation(sessionVideo) ?? '-'}`;
-    if (caseViewText !== null) {
-        caseViewText.textContent = text;
+    if (trackViewText !== null) {
+        trackViewText.textContent = text;
     }
-    write(`case view ${text}`);
+    write(`track view ${text}`);
     startMode(mode ?? VideoMode.LIVE);
 };
 
-const reloadCaseView = (): void => {
-    loadCaseView(selectedSeed()).catch((error: unknown) => {
+const reloadTrackView = (): void => {
+    loadTrackView(selectedSeed()).catch((error: unknown) => {
         write(`fetch failed: ${String(error)}`);
     });
 };
@@ -194,10 +194,10 @@ modeButtons.forEach((button) => {
     });
 });
 
-seedInput?.addEventListener('change', reloadCaseView);
+seedInput?.addEventListener('change', reloadTrackView);
 
 deviceButton?.addEventListener('click', () => {
-    const date = mode === VideoMode.VOD ? (caseView?.sessionVideo.archiveVideos[0]?.date ?? '') : new Date().toISOString().slice(0, 10);
+    const date = mode === VideoMode.VOD ? (track?.sessionVideo.archiveVideos[0]?.date ?? '') : new Date().toISOString().slice(0, 10);
     const utc = `${date}T${deviceInput?.value ?? ''}Z`;
     write(`seekDeviceTime ${utc}`);
     view?.player.seekDeviceTime(utc);
@@ -212,4 +212,4 @@ document.querySelectorAll<HTMLButtonElement>('button[data-fault]').forEach((butt
     });
 });
 
-reloadCaseView();
+reloadTrackView();
