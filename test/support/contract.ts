@@ -46,7 +46,7 @@ export const describeConsumerContract = (getFactory: () => Factory): void => {
         });
 
         it('DVR: seek(-300), F10 gives -290, F10 at the edge stays at the edge', async () => {
-            const view = new ViewDouble(factory, VideoMode.HISTORY, STREAM);
+            const view = new ViewDouble(factory, VideoMode.DVR, STREAM);
             const tech = await ready(view);
             startDvr(tech);
             view.player.seek(-300);
@@ -60,15 +60,15 @@ export const describeConsumerContract = (getFactory: () => Factory): void => {
         });
 
         it('DVR inactive session: seek(0) lands at the window start', async () => {
-            const view = new ViewDouble(factory, VideoMode.HISTORY, STREAM);
+            const view = new ViewDouble(factory, VideoMode.DVR, STREAM);
             const tech = await ready(view);
             startDvr(tech);
             view.player.seek(0);
             expect(view.player.getPosition()).toBe(-18000);
         });
 
-        it('ARCHIVE: absolute seeks and R10', async () => {
-            const view = new ViewDouble(factory, VideoMode.ARCHIVE, STREAM);
+        it('VOD: absolute seeks and R10', async () => {
+            const view = new ViewDouble(factory, VideoMode.VOD, STREAM);
             const tech = await ready(view);
             startVod(tech);
             view.player.seek(300);
@@ -79,7 +79,7 @@ export const describeConsumerContract = (getFactory: () => Factory): void => {
         });
 
         it('mode switch keeps four buttons and one complete handler', async () => {
-            const view = new ViewDouble(factory, VideoMode.ARCHIVE, STREAM);
+            const view = new ViewDouble(factory, VideoMode.VOD, STREAM);
             await ready(view);
             view.init(STREAM);
             const tech = await ready(view);
@@ -89,8 +89,8 @@ export const describeConsumerContract = (getFactory: () => Factory): void => {
             expect(view.inits).toBe(3);
         });
 
-        it('archive end fires complete once and the component re-inits with this bound', async () => {
-            const view = new ViewDouble(factory, VideoMode.ARCHIVE, STREAM);
+        it('VOD end fires complete once and the component re-inits with this bound', async () => {
+            const view = new ViewDouble(factory, VideoMode.VOD, STREAM);
             const tech = await ready(view);
             startVod(tech, 60);
             tech.update({ ended: true, paused: true }, 'pause', 'ended');
@@ -98,7 +98,7 @@ export const describeConsumerContract = (getFactory: () => Factory): void => {
         });
 
         it('error codes drive the same reload and reinit branches', async () => {
-            const view = new ViewDouble(factory, VideoMode.HISTORY, STREAM);
+            const view = new ViewDouble(factory, VideoMode.DVR, STREAM);
             const tech = await ready(view);
             tech.update({ error: { code: 2, status: 404, metadata: { errorType: 'networkrequestfailed' } } }, 'error');
             expect(view.errors).toEqual([20404]);
@@ -107,7 +107,7 @@ export const describeConsumerContract = (getFactory: () => Factory): void => {
         });
 
         it('mtgPlayerHandle API used by the e2e suite', async () => {
-            const view = new ViewDouble(factory, VideoMode.ARCHIVE, STREAM);
+            const view = new ViewDouble(factory, VideoMode.VOD, STREAM);
             const tech = await ready(view);
             const tester = (Reflect.get(globalThis, 'mtgPlayerHandle') as { player: ViewDouble['player'] }).player;
             expect(tester.getState()).toBe('idle');
@@ -132,8 +132,8 @@ export const describeConsumerContract = (getFactory: () => Factory): void => {
             expect(tester.getState()).toBe('playing');
         });
 
-        it('ARCHIVE with gaps: markers, gap events, device time seek, and the seek buttons across a gap', async () => {
-            const view = new ViewDouble(factory, VideoMode.ARCHIVE, STREAM, {
+        it('VOD with gaps: markers, gap events, device time seek, and the seek buttons across a gap', async () => {
+            const view = new ViewDouble(factory, VideoMode.VOD, STREAM, {
                 timeline: 'compressed',
                 blockStartUtc: '2026-10-20T08:00:00Z',
                 gaps: [{ position: 1200, startUtc: '2026-10-20T08:20:00Z', endUtc: '2026-10-20T08:40:00Z' }],
@@ -153,8 +153,8 @@ export const describeConsumerContract = (getFactory: () => Factory): void => {
             expect(view.player.getGaps()).toHaveLength(1);
         });
 
-        it('ARCHIVE with a session video response: the player reads the gaps from the video statuses', async () => {
-            const view = new ViewDouble(factory, VideoMode.ARCHIVE, STREAM, { timeline: 'compressed', sessionVideo: sessionVideoResponse(42), videoLocation: ARCHIVE_LOCATION });
+        it('VOD with a session video response: the player reads the gaps from the video statuses', async () => {
+            const view = new ViewDouble(factory, VideoMode.VOD, STREAM, { timeline: 'compressed', sessionVideo: sessionVideoResponse(42), videoLocation: ARCHIVE_LOCATION });
             const tech = await ready(view);
             const spans = gapSchedule(42);
             const expected = sessionGaps('E4', spans, Date.parse('2026-10-21T20:00:00Z')).gaps ?? [];
@@ -167,7 +167,7 @@ export const describeConsumerContract = (getFactory: () => Factory): void => {
             expect(document.getElementById(HOST_ID)?.classList.contains('mtg-flag-gap')).toBe(true);
         });
 
-        it('HISTORY (DVR) with a session video response: the outages inside the window, relative to the live edge', async () => {
+        it('DVR with a session video response: the outages inside the window, relative to the live edge', async () => {
             const now = Date.parse('2026-10-24T12:00:00Z');
             const at = (seconds: number): string => new Date(now - seconds * 1000).toISOString();
             vi.useFakeTimers({ toFake: ['Date'] });
@@ -181,7 +181,7 @@ export const describeConsumerContract = (getFactory: () => Factory): void => {
                     ],
                     archiveVideos: [],
                 };
-                const view = new ViewDouble(factory, VideoMode.HISTORY, STREAM, { timeline: 'padded', sessionVideo });
+                const view = new ViewDouble(factory, VideoMode.DVR, STREAM, { timeline: 'padded', sessionVideo });
                 const tech = await ready(view);
                 startDvr(tech);
                 expect(view.player.getGaps()).toEqual([{ position: -600, startUtc: at(600), endUtc: at(540) }]);

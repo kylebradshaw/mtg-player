@@ -88,7 +88,7 @@ interface LiveSegment {
 
 export const LIVE_OUTAGES: OutageSchedule = { period: 120, start: 40, length: 16 };
 
-export const LIVE_HISTORY_S = 300;
+export const LIVE_DVR_S = 300;
 
 export const isOutageEncoding = (value: string): value is OutageEncoding => value === 'E1' || value === 'E4';
 
@@ -113,7 +113,7 @@ const liveSegments = (loop: readonly Segment[], filler: readonly Segment[], slot
     const produced: LiveSegment[] = [];
     let joined = false;
     for (let index = 0; index < slots; index += 1) {
-        const off = inOutage(index * slot - LIVE_HISTORY_S, schedule);
+        const off = inOutage(index * slot - LIVE_DVR_S, schedule);
         if (off && encoding === 'E4') {
             joined = produced.length > 0;
             continue;
@@ -141,7 +141,7 @@ export const outagePlaylist = (
 ): string => {
     const loop = segments(sources.media);
     const slot = loop[0]?.duration ?? 0;
-    const slots = slot > 0 ? Math.floor((elapsed + LIVE_HISTORY_S) / slot) : 0;
+    const slots = slot > 0 ? Math.floor((elapsed + LIVE_DVR_S) / slot) : 0;
     const produced = liveSegments(loop, segments(sources.filler), slots, encoding, urls, schedule);
     const first = Math.max(0, produced.length - size);
     const header = [

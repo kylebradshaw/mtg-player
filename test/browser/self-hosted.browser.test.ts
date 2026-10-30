@@ -6,7 +6,7 @@ import { loadPlayer, STREAMS, until } from './support.ts';
 it('requests nothing outside the app origin', async () => {
     const factory = await loadPlayer();
     mountHost();
-    const view = new ViewDouble(factory, VideoMode.ARCHIVE, STREAMS.vod);
+    const view = new ViewDouble(factory, VideoMode.VOD, STREAMS.vod);
     await until(() => view.player.getPosition() > 3);
     const foreign = performance
         .getEntriesByType('resource')

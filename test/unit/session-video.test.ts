@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toClock, toDeviceTime } from '../../src/gaps.ts';
 import { archiveWindow, blockWindow, liveStatuses, MIN_DATETIME, sessionGaps, sessionVideoResponse, statusGaps, type VideoStatus } from '../support/session-video.ts';
-import { LIVE_HISTORY_S, outagesBetween } from '../support/live-playlist.ts';
+import { LIVE_DVR_S, outagesBetween } from '../support/live-playlist.ts';
 import { formatSpans, gapSchedule, parseSpans } from '../support/gap-playlist.ts';
 
 const BLOCK = blockWindow('2026-10-21', '20:00 - 20:30', 0);
@@ -131,8 +131,8 @@ describe('simulated live session rows', () => {
         expect(response.videoStatuses[0]).toMatchObject({ on: at(56), off: MIN_DATETIME });
         const starts = response.videoStatuses.map(({ on }) => Date.parse(on));
         expect(starts).toEqual([...starts].sort((left, right) => right - left));
-        const window = { start: ORIGIN - LIVE_HISTORY_S * 1000, end: ORIGIN + 100000 };
-        const outages = outagesBetween(-LIVE_HISTORY_S, 100).map(({ start, end }) => ({ start: start + LIVE_HISTORY_S, end: end + LIVE_HISTORY_S }));
+        const window = { start: ORIGIN - LIVE_DVR_S * 1000, end: ORIGIN + 100000 };
+        const outages = outagesBetween(-LIVE_DVR_S, 100).map(({ start, end }) => ({ start: start + LIVE_DVR_S, end: end + LIVE_DVR_S }));
         expect(statusGaps(response.videoStatuses, window)).toEqual(outages);
     });
 });

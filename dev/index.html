@@ -38,8 +38,8 @@
         <fieldset>
             <legend>Video event (player component)</legend>
             <button type="button" data-mode="LIVE" aria-pressed="false">LIVE</button>
-            <button type="button" data-mode="HISTORY" aria-pressed="false">Previous 5 (DVR)</button>
-            <button type="button" data-mode="ARCHIVE" aria-pressed="false">ARCHIVE</button>
+            <button type="button" data-mode="DVR" aria-pressed="false">DVR</button>
+            <button type="button" data-mode="VOD" aria-pressed="false">VOD</button>
             <label>
                 Outages in the media
                 <select id="timeline">
@@ -55,7 +55,7 @@
             <button type="button" id="seek-device" disabled>seekDeviceTime</button>
         </fieldset>
         <fieldset style="display:none;">
-            <legend>Error codes (ARCHIVE)</legend>
+            <legend>Error codes (VOD)</legend>
             <button type="button" data-fault="403">HTTP 403</button>
             <button type="button" data-fault="404">HTTP 404</button>
             <button type="button" data-fault="500">HTTP 500</button>

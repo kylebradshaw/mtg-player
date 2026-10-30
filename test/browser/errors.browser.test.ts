@@ -13,7 +13,7 @@ it.each([
     const factory = await loadPlayer();
     mountHost();
     const seen: unknown[] = [];
-    const view = new ViewDouble(factory, VideoMode.HISTORY, url);
+    const view = new ViewDouble(factory, VideoMode.DVR, url);
     view.player.on('error', (event) => seen.push(event));
     await until(() => seen.length > 0);
     expect(seen[0]).toMatchObject({ code });

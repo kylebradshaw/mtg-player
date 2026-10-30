@@ -1,7 +1,7 @@
 import { type BlockWindow, blockWindow, gapList, MIN_DATETIME } from '../../src/session.ts';
 import type { ArchiveVideo as PlayerArchiveVideo, SessionVideo, VideoDetail as PlayerVideoDetail, VideoStatus as PlayerVideoStatus } from '../../src/types.ts';
 import { DEMO_GAPS, type Encoding, gapSchedule, type Schedule, type Span } from './gap-playlist.ts';
-import { LIVE_HISTORY_S, LIVE_OUTAGES, type OutageSchedule, outagesBetween } from './live-playlist.ts';
+import { LIVE_DVR_S, LIVE_OUTAGES, type OutageSchedule, outagesBetween } from './live-playlist.ts';
 import type { GapItem } from './scenarios.ts';
 
 export { type BlockWindow, blockWindow, MIN_DATETIME, statusGaps } from '../../src/session.ts';
@@ -59,8 +59,8 @@ export const liveStatuses = ({ origin, now }: LiveSession, schedule: OutageSched
     const add = (on: number, off: string): void => {
         rows.push({ id: guid(LIVE_ID_OFFSET + rows.length), sessionId: SESSION_ID, on: at(on), off, session: null });
     };
-    let on = -LIVE_HISTORY_S;
-    for (const outage of outagesBetween(-LIVE_HISTORY_S, elapsed, schedule)) {
+    let on = -LIVE_DVR_S;
+    for (const outage of outagesBetween(-LIVE_DVR_S, elapsed, schedule)) {
         if (outage.start > on) {
             add(on, at(outage.start));
         }

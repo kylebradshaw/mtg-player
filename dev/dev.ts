@@ -53,7 +53,7 @@ const streamOf = (selected: Mode, seed: number): string => {
     if (selected === VideoMode.LIVE) {
         return `/live/${encoding}/live.m3u8`;
     }
-    return selected === VideoMode.HISTORY ? `/live/${encoding}/dvr.m3u8` : `/gaps/${encoding}/seed-${String(seed)}/index.m3u8`;
+    return selected === VideoMode.DVR ? `/live/${encoding}/dvr.m3u8` : `/gaps/${encoding}/seed-${String(seed)}/index.m3u8`;
 };
 
 const gapItemOf = (selected: Mode, session: SessionVideo | undefined): GapItem => {
@@ -62,7 +62,7 @@ const gapItemOf = (selected: Mode, session: SessionVideo | undefined): GapItem =
     }
     const location = archiveLocation(session);
     const item = { timeline: selectedTimeline(), sessionVideo: session };
-    return selected === VideoMode.ARCHIVE && location !== undefined ? { ...item, videoLocation: location } : item;
+    return selected === VideoMode.VOD && location !== undefined ? { ...item, videoLocation: location } : item;
 };
 
 const show = (): void => {
@@ -94,7 +94,7 @@ const showGaps = (): void => {
     const player = view?.player;
     gapsList?.replaceChildren(
         ...(player?.getGaps() ?? []).map((gap) => {
-            const target = mode === VideoMode.ARCHIVE ? Math.max(0, gap.position - LEAD_S) : gap.position - LEAD_S;
+            const target = mode === VideoMode.VOD ? Math.max(0, gap.position - LEAD_S) : gap.position - LEAD_S;
             const item = document.createElement('li');
             const button = document.createElement('button');
             button.type = 'button';
@@ -142,7 +142,7 @@ const start = (selected: Mode, file: string, gaps: GapItem): void => {
     lastTime = '-';
     view = new PageView(globalThis.mtgPlayer, selected, file, gaps);
     if (deviceInput !== null) {
-        deviceInput.value = selected === VideoMode.ARCHIVE ? '20:04:30' : clock(Date.now() - DEVICE_LEAD_MS);
+        deviceInput.value = selected === VideoMode.VOD ? '20:04:30' : clock(Date.now() - DEVICE_LEAD_MS);
     }
     showGaps();
     show();
@@ -197,7 +197,7 @@ modeButtons.forEach((button) => {
 seedInput?.addEventListener('change', reloadCaseView);
 
 deviceButton?.addEventListener('click', () => {
-    const date = mode === VideoMode.ARCHIVE ? (caseView?.sessionVideo.archiveVideos[0]?.date ?? '') : new Date().toISOString().slice(0, 10);
+    const date = mode === VideoMode.VOD ? (caseView?.sessionVideo.archiveVideos[0]?.date ?? '') : new Date().toISOString().slice(0, 10);
     const utc = `${date}T${deviceInput?.value ?? ''}Z`;
     write(`seekDeviceTime ${utc}`);
     view?.player.seekDeviceTime(utc);
@@ -207,8 +207,8 @@ document.querySelectorAll<HTMLButtonElement>('button[data-fault]').forEach((butt
     button.addEventListener('click', () => {
         const fault = button.dataset.fault ?? '500';
         mode = undefined;
-        write(`video event ARCHIVE fault ${fault}`);
-        start(VideoMode.ARCHIVE, FAULTS[fault] ?? '', {});
+        write(`video event VOD fault ${fault}`);
+        start(VideoMode.VOD, FAULTS[fault] ?? '', {});
     });
 });
 

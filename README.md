@@ -1,6 +1,6 @@
 # mtgPlayer
 
-`mtgPlayer` (`@mtg/player`, MTG for "mind the gap") is a small, self-hosted video player library for session video from a recording device. It runs on Video.js 8 and plays HLS streams in three modes: LIVE, DVR and ARCHIVE.
+`mtgPlayer` (`@mtg/player`, MTG for "mind the gap") is a small, self-hosted video player library for session video from a recording device. It runs on Video.js 8 and plays HLS streams in three modes: LIVE, DVR and VOD.
 
 A device loses its connection from time to time, so a recording has periods without video. `mtgPlayer` shows each gap on the progress bar, tells the app and screen readers when playback enters one, and keeps a device clock: it converts media time to the device's UTC time and back, across the gaps. See [docs/GAPS.md](docs/GAPS.md).
 
@@ -145,4 +145,4 @@ No comments in source, enforced by `test/unit/guards.test.ts`.
 
 ## Demo page
 
-`pnpm streams && pnpm build && pnpm dev` opens the demo page. It runs the player the way the consumer app does: the page loads the session video response once, and each mode is a video event for the player component double, with the production config. It shows the gaps in ARCHIVE and DVR next to the URL-only setup of today, the device clock, the seek buttons and the error codes. [docs/DEMO.md](docs/DEMO.md) explains each control and what to expect.
+`pnpm streams && pnpm build && pnpm dev` opens the demo page. It runs the player the way the consumer app does: the page loads the session video response once, and each mode is a video event for the player component double, with the production config. It shows the gaps in VOD and DVR next to the URL-only setup of today, the device clock, the seek buttons and the error codes. [docs/DEMO.md](docs/DEMO.md) explains each control and what to expect.

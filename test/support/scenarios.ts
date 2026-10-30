@@ -1,7 +1,7 @@
 import type { Player, PlaylistItem, SetupConfig } from '../../src/types.ts';
 import { HOST_ID } from './dom.ts';
 
-export const VideoMode = { LIVE: 'LIVE', HISTORY: 'HISTORY', ARCHIVE: 'ARCHIVE' } as const;
+export const VideoMode = { LIVE: 'LIVE', DVR: 'DVR', VOD: 'VOD' } as const;
 
 export type Mode = (typeof VideoMode)[keyof typeof VideoMode];
 
@@ -99,7 +99,7 @@ export class ViewDouble {
     seeker(seconds: number): () => void {
         return () => {
             const seekTime = Math.round(this.currentTime + seconds);
-            if (this.mode === VideoMode.HISTORY && seconds > 0 && this.currentTime > Math.abs(this.duration)) {
+            if (this.mode === VideoMode.DVR && seconds > 0 && this.currentTime > Math.abs(this.duration)) {
                 return;
             }
             this.player.seek(seekTime);

@@ -54,7 +54,7 @@ player.setup({ playlist: [{ sources: [{ file: archiveUrl, type: 'hls' }], timeli
 | --- | --- | --- |
 | LIVE | Nothing | Live is live: no gaps |
 | DVR | `sessionVideo`, `timeline` | When the DVR window is known, the player puts the live edge at the current time less the delay of the streaming engine (3 target durations) and goes back through the outages to media time 0. The gaps are relative to the live edge, like DVR positions, and their markers follow the window. |
-| ARCHIVE | `sessionVideo`, `timeline`, `videoLocation` (the file the app queued) | The block with that `videoLocation`. Its date, `hourRange` and `timeZoneDifferenceInMinutes` give the block in UTC and `blockStartUtc`. Without a match, no gaps. |
+| VOD | `sessionVideo`, `timeline`, `videoLocation` (the file the app queued) | The block with that `videoLocation`. Its date, `hourRange` and `timeZoneDifferenceInMinutes` give the block in UTC and `blockStartUtc`. Without a match, no gaps. |
 
 | Response field | Use |
 | --- | --- |
@@ -91,9 +91,9 @@ Without a gap list the player has no gaps, because it does not read the playlist
 
 | Stream form | Tags at an outage | What a reader of the tags can know |
 | --- | --- | --- |
-| Archive, padded (`E1`) | None. There is no `#EXT-X-DISCONTINUITY` and no `#EXT-X-GAP`, and `#EXT-X-PROGRAM-DATE-TIME` counts on through the slate. | Nothing. The slate is ordinary video. |
-| Archive, padded with `#EXT-X-GAP` (`E2`, `E3`) | `#EXT-X-GAP` on each segment of the outage. `E2` serves a slate for the segment, `E3` a segment that does not exist. | Which segments are missing. But the streaming engine does not read the tag (see [Why a separate list](#why-a-separate-list)). |
-| Archive, compressed (`E4`) | `#EXT-X-DISCONTINUITY` at each join, and a jump in `#EXT-X-PROGRAM-DATE-TIME` | Where each join is, and the length that was cut: the date jump less the duration of the segment before the join. At segment 37 of seed 42 the jump is 16 s, so 14 s were cut. |
+| VOD, padded (`E1`) | None. There is no `#EXT-X-DISCONTINUITY` and no `#EXT-X-GAP`, and `#EXT-X-PROGRAM-DATE-TIME` counts on through the slate. | Nothing. The slate is ordinary video. |
+| VOD, padded with `#EXT-X-GAP` (`E2`, `E3`) | `#EXT-X-GAP` on each segment of the outage. `E2` serves a slate for the segment, `E3` a segment that does not exist. | Which segments are missing. But the streaming engine does not read the tag (see [Why a separate list](#why-a-separate-list)). |
+| VOD, compressed (`E4`) | `#EXT-X-DISCONTINUITY` at each join, and a jump in `#EXT-X-PROGRAM-DATE-TIME` | Where each join is, and the length that was cut: the date jump less the duration of the segment before the join. At segment 37 of seed 42 the jump is 16 s, so 14 s were cut. |
 | DVR, padded (`E1`) | `#EXT-X-DISCONTINUITY` before and after the slate. No date tags. | That the timeline changed two times, and the number of segments between the changes. Not which side is the slate, and not the device time. |
 | DVR, compressed (`E4`) | One `#EXT-X-DISCONTINUITY` at the join | That a join occurred. Not the length that was cut. |
 
@@ -116,4 +116,4 @@ The gap list from the session video API stays the source of truth. Stream detect
 - A metadata text track with one cue for each gap, for standard `cuechange` events.
 - Device time in the time tooltip of the progress bar.
 
-The demo page shows both time bases and the device clock in ARCHIVE and DVR, with the gaps from a simulated session video API: see [DEMO.md](DEMO.md). The API rows are in [baseline/player-contract.md](baseline/player-contract.md).
+The demo page shows both time bases and the device clock in VOD and DVR, with the gaps from a simulated session video API: see [DEMO.md](DEMO.md). The API rows are in [baseline/player-contract.md](baseline/player-contract.md).

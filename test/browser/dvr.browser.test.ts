@@ -21,7 +21,7 @@ const longestBuffer = async (player: Player, duration: number): Promise<number> 
 
 it.each([
     [VideoMode.LIVE, STREAMS.live],
-    [VideoMode.HISTORY, STREAMS.dvr],
+    [VideoMode.DVR, STREAMS.dvr],
 ])('%s: keeps playing at the live edge while the playlist grows', async (mode, file) => {
     const factory = await loadPlayer();
     mountHost();
@@ -35,7 +35,7 @@ it('DVR: play fires with the DVR window ready, seek(-100), F10, seek(0) and F10 
     const factory = await loadPlayer();
     mountHost();
     const durations: number[] = [];
-    const view = new ViewDouble(factory, VideoMode.HISTORY, STREAMS.dvr);
+    const view = new ViewDouble(factory, VideoMode.DVR, STREAMS.dvr);
     view.player.once('play', () => durations.push(view.player.getDuration()));
     await until(() => durations.length > 0);
     expect(durations[0]).toBeLessThan(-120);
@@ -59,10 +59,10 @@ it('DVR: play fires with the DVR window ready, seek(-100), F10, seek(0) and F10 
     expect(view.player.getPosition()).toBeGreaterThan(-5);
 });
 
-it('ARCHIVE: complete fires once per end and the component re-inits', async () => {
+it('VOD: complete fires once per end and the component re-inits', async () => {
     const factory = await loadPlayer();
     mountHost();
-    const view = new ViewDouble(factory, VideoMode.ARCHIVE, STREAMS.short);
+    const view = new ViewDouble(factory, VideoMode.VOD, STREAMS.short);
     await until(() => view.inits === 2);
     await new Promise((resolve) => {
         setTimeout(resolve, 1500);

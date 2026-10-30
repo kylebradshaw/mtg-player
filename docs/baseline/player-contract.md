@@ -21,7 +21,7 @@ File names in the "Used at" column belong to the consumer app or the e2e suite. 
 | `setup(options)` | Synchronous. May be called again without `remove()`. Each call fires `remove`, drops every listener, and starts a new player. | `test/component/player.test.ts` "drops every listener" |
 | `ready` after `setup` | Fires later, so `once('ready')` and `once('play')` registered right after `setup()` still fire | `test/component/player.test.ts` "fires ready after a synchronous setup" |
 | `remove()` | Stops the player and restores the element's original content and classes | `test/component/player.test.ts` "restores the original markup" |
-| Handler `this` | Every handler runs with `this` set to the player | `test/unit/emitter.test.ts`, contract "archive end" |
+| Handler `this` | Every handler runs with `this` set to the player | `test/unit/emitter.test.ts`, contract "VOD end" |
 
 ## Setup options
 
@@ -34,8 +34,8 @@ File names in the "Used at" column belong to the consumer app or the e2e suite. 
 | `skin.name` | `mtg`, `mtg--live`, `mtg-diagnostics` | Look. `--live` removes play, progress and click to pause. |
 | `logo` | `{ file, margin: '15', position: 'top-right' }` in LIVE, `null` otherwise | Overlay image |
 | `hlshtml`, `primary`, `stretching`, `liveTimeout` | `true`, `'html5'`, `'fit'`, `0` | No visible effect, accepted |
-| `playlist[0].gaps`, `.timeline`, `.blockStartUtc` | `[{ position, startUtc, endUtc }]`, `'compressed'` or `'padded'` (default `'compressed'`), an ISO UTC time | The gap list of an ARCHIVE block (`docs/GAPS.md`). The player draws the gaps and keeps the device clock. Without it, nothing changes. Proven by `test/unit/gaps.test.ts` and `test/component/gaps.test.ts`. |
-| `playlist[0].sessionVideo` | The session video API response: `{ timeZoneDifferenceInMinutes, videoStatuses: [{ on, off }], archiveVideos: [{ date, videoDetails: [{ hourRange, videoLocation }] }] }` | With `videoLocation` (ARCHIVE): the block with that `videoLocation` gives `blockStartUtc` and the gaps between the `videoStatuses`. Without it, in a DVR window: the gaps of the window, from the live edge back. LIVE: none. Explicit `gaps` and `blockStartUtc` win. Proven by `test/unit/session.test.ts`, `test/component/gaps.test.ts` and contract "ARCHIVE with a session video response" and "HISTORY (DVR) with a session video response". |
+| `playlist[0].gaps`, `.timeline`, `.blockStartUtc` | `[{ position, startUtc, endUtc }]`, `'compressed'` or `'padded'` (default `'compressed'`), an ISO UTC time | The gap list of a VOD block (`docs/GAPS.md`). The player draws the gaps and keeps the device clock. Without it, nothing changes. Proven by `test/unit/gaps.test.ts` and `test/component/gaps.test.ts`. |
+| `playlist[0].sessionVideo` | The session video API response: `{ timeZoneDifferenceInMinutes, videoStatuses: [{ on, off }], archiveVideos: [{ date, videoDetails: [{ hourRange, videoLocation }] }] }` | With `videoLocation` (VOD): the block with that `videoLocation` gives `blockStartUtc` and the gaps between the `videoStatuses`. Without it, in a DVR window: the gaps of the window, from the live edge back. LIVE: none. Explicit `gaps` and `blockStartUtc` win. Proven by `test/unit/session.test.ts`, `test/component/gaps.test.ts` and contract "VOD with a session video response" and "DVR with a session video response". |
 | `skipGaps` | `true` or `false` (default) | `true`: entering a padded gap seeks to its end. A compressed join plays on. |
 
 Proven by `test/unit/config.test.ts` and `test/component/plugin.test.ts`.
@@ -53,7 +53,7 @@ Proven by `test/unit/config.test.ts` and `test/component/plugin.test.ts`.
 | `getPlaylistItem().file` | The source URL from the last `setup()` | contract "mtgPlayerHandle API" |
 | `getFullscreen()` | Whether the player is fullscreen | `test/component/plugin.test.ts` "follows the state and the fullscreen flag" |
 | `getGaps()` | The gap list from the last `setup()`, without invalid entries, sorted by position. In a DVR window from a session video response: the gaps inside the window, with positions relative to the live edge. | `test/component/gaps.test.ts` |
-| `getDeviceTime()` | The device time of the position in epoch milliseconds, across gaps. `undefined` without `blockStartUtc`. | `test/unit/gaps.test.ts`, contract "ARCHIVE with gaps" |
+| `getDeviceTime()` | The device time of the position in epoch milliseconds, across gaps. `undefined` without `blockStartUtc`. | `test/unit/gaps.test.ts`, contract "VOD with gaps" |
 | `seekDeviceTime(utc)` | Seeks to a device time (ISO string or epoch milliseconds). Inside a compressed gap it goes to the join. Ignored without `blockStartUtc` or for a time that is not a date. | same |
 | `addButton(img, tooltip, callback, id, btnClass)` | Adds a control bar button named `tooltip` with class `btnClass`. Each new button goes left of the earlier ones. The consumer app passes `''` as `img` and draws icons in its own SCSS. | `test/component/plugin.test.ts` "R60 R10 F10 F60" |
 
